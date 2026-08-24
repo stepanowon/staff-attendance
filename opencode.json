@@ -26,5 +26,6 @@
       "command": ["npx", "-y", "@henkey/postgres-mcp-server"],
       "enabled": true
     }
-  }
+  },
+  "plugin": ["@dietrichgebert/ponytail"]
 }
