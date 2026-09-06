@@ -1,0 +1,80 @@
+import { describe, it, expect } from 'vitest'
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { ToastProvider } from '../../components/ui/index.js'
+import { server } from '../../test/mswServer.js'
+import LeaveRequestsPage from '../LeaveRequestsPage.jsx'
+
+const BASE = 'http://localhost:3000/api/v1'
+
+function renderPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <MemoryRouter>
+          <LeaveRequestsPage />
+        </MemoryRouter>
+      </ToastProvider>
+    </QueryClientProvider>,
+  )
+}
+
+function getInputByLabel(text) {
+  const form = screen.getByRole('button', { name: '신청' }).closest('form')
+  return within(form).getByText(text).parentElement.querySelector('input, textarea')
+}
+
+describe('LeaveRequestsPage', () => {
+  it('시작일이 종료일보다 늦으면 경고를 표시한다', () => {
+    renderPage()
+
+    fireEvent.change(getInputByLabel('시작일'), { target: { value: '2026-09-10' } })
+    fireEvent.change(getInputByLabel('종료일'), { target: { value: '2026-09-05' } })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('시작일은 종료일보다 늦을 수 없습니다')
+  })
+
+  it('잔여 연차 초과로 400 응답을 받으면 에러 메시지를 표시한다', async () => {
+    renderPage()
+
+    fireEvent.change(getInputByLabel('시작일'), { target: { value: '2026-09-07' } })
+    fireEvent.change(getInputByLabel('종료일'), { target: { value: '2026-09-08' } })
+    fireEvent.change(getInputByLabel('사유'), { target: { value: 'INSUFFICIENT test' } })
+    fireEvent.click(screen.getByRole('button', { name: '신청' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('잔여 연차일수가 부족합니다')
+  })
+
+  it('정상 제출 시 목록에 대기중 항목이 반영된다', async () => {
+    server.use(
+      http.get(`${BASE}/leave-requests/me`, () =>
+        HttpResponse.json([
+          {
+            id: 'lr1',
+            requesterId: 'u1',
+            requesterName: '테스트',
+            startDate: '2026-09-07',
+            endDate: '2026-09-08',
+            days: 2,
+            reason: '가족 여행',
+            status: 'pending',
+            processorId: null,
+            processorName: null,
+          },
+        ]),
+      ),
+    )
+
+    renderPage()
+
+    fireEvent.change(getInputByLabel('시작일'), { target: { value: '2026-09-07' } })
+    fireEvent.change(getInputByLabel('종료일'), { target: { value: '2026-09-08' } })
+    fireEvent.change(getInputByLabel('사유'), { target: { value: '가족 여행' } })
+    fireEvent.click(screen.getByRole('button', { name: '신청' }))
+
+    await waitFor(() => expect(screen.getByText('대기중')).toBeInTheDocument())
+  })
+})

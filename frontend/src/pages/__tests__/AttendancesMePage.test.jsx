@@ -1,0 +1,44 @@
+import { describe, it, expect } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { server } from '../../test/mswServer.js'
+import AttendancesMePage from '../AttendancesMePage.jsx'
+
+const BASE = 'http://localhost:3000/api/v1'
+
+function renderPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <AttendancesMePage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('AttendancesMePage', () => {
+  it('체크아웃 기록이 없으면 미완료 배지를 표시한다', async () => {
+    server.use(
+      http.get(`${BASE}/attendances/me`, () =>
+        HttpResponse.json([
+          { id: 'a1', userId: 'u1', workDate: '2026-09-01', checkInAt: '2026-09-01T08:47:00.000Z', checkOutAt: null },
+        ]),
+      ),
+    )
+
+    renderPage()
+
+    expect(await screen.findByText('미완료')).toBeInTheDocument()
+  })
+
+  it('기록이 없는 월은 빈 상태 메시지를 표시한다', async () => {
+    server.use(http.get(`${BASE}/attendances/me`, () => HttpResponse.json([])))
+
+    renderPage()
+
+    expect(await screen.findByText('조회된 근태 기록이 없습니다')).toBeInTheDocument()
+  })
+})
