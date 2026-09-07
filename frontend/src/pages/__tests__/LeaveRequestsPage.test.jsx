@@ -27,6 +27,11 @@ function getInputByLabel(text) {
   return within(form).getByText(text).parentElement.querySelector('input, textarea')
 }
 
+function getSelectByLabel(text) {
+  const form = screen.getByRole('button', { name: '신청' }).closest('form')
+  return within(form).getByText(text).parentElement.querySelector('select')
+}
+
 describe('LeaveRequestsPage', () => {
   it('시작일이 종료일보다 늦으면 경고를 표시한다', () => {
     renderPage()
@@ -76,5 +81,42 @@ describe('LeaveRequestsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '신청' }))
 
     await waitFor(() => expect(screen.getByText('대기중')).toBeInTheDocument())
+  })
+
+  it('구분을 오전으로 선택하면 종료일이 시작일과 같아지고 비활성화되며, 신청 일수는 0.5일이 된다', () => {
+    renderPage()
+
+    fireEvent.change(getInputByLabel('시작일'), { target: { value: '2026-09-07' } })
+    fireEvent.change(getSelectByLabel('구분'), { target: { value: 'am' } })
+
+    expect(getInputByLabel('종료일')).toBeDisabled()
+    expect(getInputByLabel('종료일')).toHaveValue('2026-09-07')
+    expect(screen.getByText('신청 일수: 0.5일')).toBeInTheDocument()
+  })
+
+  it('반차 신청 목록 항목은 구분 컬럼에 오전 반차/오후 반차로 표시된다', async () => {
+    server.use(
+      http.get(`${BASE}/leave-requests/me`, () =>
+        HttpResponse.json([
+          {
+            id: 'lr-half-1',
+            requesterId: 'u1',
+            requesterName: '테스트',
+            startDate: '2026-09-07',
+            endDate: '2026-09-07',
+            days: 0.5,
+            halfDay: 'am',
+            reason: '병원',
+            status: 'pending',
+            processorId: null,
+            processorName: null,
+          },
+        ]),
+      ),
+    )
+
+    renderPage()
+
+    expect(await screen.findByText('오전 반차')).toBeInTheDocument()
   })
 })

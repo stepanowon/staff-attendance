@@ -21,7 +21,6 @@ export default function DashboardPage() {
   const { todayRecord, workedDays, remainingDays, checkIn, checkOut } = useAttendanceToday()
 
   const checkedIn = Boolean(todayRecord?.checkInAt)
-  const checkedOut = Boolean(todayRecord?.checkOutAt)
 
   const handleError = (err) => {
     showToast(err.response?.data?.message ?? '요청에 실패했습니다', 'error')
@@ -40,8 +39,8 @@ export default function DashboardPage() {
             <Button onClick={() => checkIn(undefined, { onError: handleError })} disabled={checkedIn}>
               {checkedIn ? `체크인 완료(${formatTime(todayRecord.checkInAt)})` : '출근 체크인'}
             </Button>
-            <Button onClick={() => checkOut(undefined, { onError: handleError })} disabled={!checkedIn || checkedOut}>
-              {checkedOut ? `체크아웃 완료(${formatTime(todayRecord.checkOutAt)})` : '퇴근 체크아웃'}
+            <Button onClick={() => checkOut(undefined, { onError: handleError })} disabled={!checkedIn}>
+              퇴근 체크아웃
             </Button>
           </div>
         </Card>

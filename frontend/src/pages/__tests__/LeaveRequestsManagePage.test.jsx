@@ -43,6 +43,32 @@ describe('LeaveRequestsManagePage', () => {
     expect(screen.queryByText('이대리')).not.toBeInTheDocument()
   })
 
+  it('반차 신청 건은 목록에 오후 반차로 표시된다', async () => {
+    server.use(
+      http.get(`${BASE}/leave-requests`, () =>
+        HttpResponse.json([
+          {
+            id: 'lr-half-1',
+            requesterId: 'u2',
+            requesterName: '김사원',
+            startDate: '2026-09-07',
+            endDate: '2026-09-07',
+            days: 0.5,
+            halfDay: 'pm',
+            reason: '병원',
+            status: 'pending',
+            processorId: null,
+            processorName: null,
+          },
+        ]),
+      ),
+    )
+
+    renderPage()
+
+    expect(await screen.findByText(/오후 반차/)).toBeInTheDocument()
+  })
+
   it('본인이 신청한 건은 승인/반려 버튼이 비활성화되고 안내 문구가 보인다', async () => {
     server.use(
       http.get(`${BASE}/leave-requests`, () =>

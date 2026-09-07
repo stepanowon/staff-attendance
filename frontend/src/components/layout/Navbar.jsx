@@ -29,6 +29,7 @@ function MenuList({ menus, className, linkClassName, onLinkClick }) {
         <li className="nav-item" key={menu.to}>
           <NavLink
             to={menu.to}
+            end
             onClick={onLinkClick}
             className={({ isActive }) =>
               `nav-link ${linkClassName} ${isActive ? 'active bg-success-subtle text-success fw-semibold' : 'text-body'}`
