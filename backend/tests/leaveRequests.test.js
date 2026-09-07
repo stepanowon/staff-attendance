@@ -83,6 +83,46 @@ describe('연차 신청 API', () => {
     expect(res.body.status).toBe('pending');
   });
 
+  it('반차(halfDay=am) 신청 시 201과 함께 days=0.5, halfDay=am인 LeaveRequest를 반환한다', async () => {
+    const user = await signupAndLogin('half-day-ok');
+    await setTotalDays(user.email, 10);
+
+    const res = await request(app)
+      .post('/api/v1/leave-requests')
+      .set('Authorization', `Bearer ${user.accessToken}`)
+      .send({ startDate: '2026-03-01', endDate: '2026-03-01', reason: '병원', halfDay: 'am' });
+
+    expect(res.status).toBe(201);
+    expect(Number(res.body.days)).toBe(0.5);
+    expect(res.body.halfDay).toBe('am');
+  });
+
+  it('반차인데 시작일과 종료일이 다르면 400을 반환한다', async () => {
+    const user = await signupAndLogin('half-day-range');
+    await setTotalDays(user.email, 10);
+
+    const res = await request(app)
+      .post('/api/v1/leave-requests')
+      .set('Authorization', `Bearer ${user.accessToken}`)
+      .send({ startDate: '2026-03-01', endDate: '2026-03-02', reason: '병원', halfDay: 'pm' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('halfDay 값이 am/pm이 아니면 400을 반환한다', async () => {
+    const user = await signupAndLogin('half-day-invalid');
+    await setTotalDays(user.email, 10);
+
+    const res = await request(app)
+      .post('/api/v1/leave-requests')
+      .set('Authorization', `Bearer ${user.accessToken}`)
+      .send({ startDate: '2026-03-01', endDate: '2026-03-01', reason: '병원', halfDay: 'evening' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('VALIDATION_ERROR');
+  });
+
   it('manager가 본인이 신청한 건을 본인이 승인/반려 시도하면 403과 SELF_APPROVAL_NOT_ALLOWED를 반환한다', async () => {
     const user = await signupAndLogin('self-approve');
     await setTotalDays(user.email, 10);

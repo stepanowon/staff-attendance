@@ -226,7 +226,7 @@ components:
         - workDate
     LeaveRequestCreateRequest:
       type: object
-      description: 연차 신청 요청(PRD 5.1, 시나리오3). 종일(1일) 단위로만 신청 가능
+      description: 연차 신청 요청(PRD 5.1, 시나리오3). halfDay 미지정 시 종일(1일) 단위, am/pm 지정 시 0.5일 반차(시작일=종료일이어야 함)
       properties:
         startDate:
           type: string
@@ -236,6 +236,11 @@ components:
           format: date
         reason:
           type: string
+        halfDay:
+          type: string
+          enum: [am, pm]
+          nullable: true
+          description: 반차 구분(오전/오후). 미지정 시 종일 신청. 지정 시 startDate와 endDate가 같아야 하며 신청 일수는 0.5일로 고정
       required:
         - startDate
         - endDate
@@ -261,7 +266,12 @@ components:
         days:
           type: number
           format: float
-          description: 신청 일수(종일 단위)
+          description: 신청 일수(종일 1, 반차 0.5)
+        halfDay:
+          type: string
+          enum: [am, pm]
+          nullable: true
+          description: 반차 구분(오전/오후). 종일 신청이면 null
         reason:
           type: string
         status:
@@ -587,7 +597,7 @@ paths:
       tags:
         - Attendances
       summary: 퇴근 체크아웃
-      description: 당일 체크인 기록이 있는 경우에만 체크아웃 시각을 기록한다(PRD 5.1, 시나리오2). 자정을 넘겨도 체크인일의 work_date에 귀속된다.
+      description: 당일 체크인 기록이 있는 경우에만 체크아웃 시각을 기록한다(PRD 5.1, 시나리오2). 자정을 넘겨도 체크인일의 work_date에 귀속된다. 체크인과 달리 체크아웃은 여러 번 호출 가능하며, 매번 최종 호출 시각으로 checkOutAt이 갱신된다.
       security:
         - bearerAuth: []
       responses:
@@ -876,3 +886,9 @@ paths:
                 $ref: "#/components/schemas/LeaveBalance"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: 사용자의 LeaveBalance 레코드가 없는 경우(LEAVE_BALANCE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"

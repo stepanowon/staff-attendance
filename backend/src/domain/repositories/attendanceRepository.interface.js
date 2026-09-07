@@ -5,6 +5,7 @@
 /**
  * @typedef {Object} AttendanceRepository
  * @property {(userId: string, workDate: string) => Promise<AttendanceRow|null>} findByUserIdAndWorkDate
+ * @property {(userId: string) => Promise<AttendanceRow|null>} findLatestByUserId
  * @property {(params: {userId: string, workDate: string, checkInAt: string}) => Promise<AttendanceRow>} create
  * @property {(id: string, checkOutAt: string) => Promise<AttendanceRow>} updateCheckOut
  * @property {(userId: string, yyyyMm: string) => Promise<AttendanceRow[]>} listByUserIdAndMonth

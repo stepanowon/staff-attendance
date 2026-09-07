@@ -10,12 +10,13 @@ function createLeaveRequestController({
   return {
     async create(req, res, next) {
       try {
-        const { startDate, endDate, reason } = req.body;
+        const { startDate, endDate, reason, halfDay } = req.body;
         const record = await createLeaveRequestUsecase.execute({
           requesterId: req.user.id,
           startDate,
           endDate,
           reason,
+          halfDay,
         });
         res.status(201).json(toCamelCase(record));
       } catch (err) {

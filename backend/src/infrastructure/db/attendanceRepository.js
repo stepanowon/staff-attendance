@@ -9,11 +9,12 @@ async function findByUserIdAndWorkDate(userId, workDate) {
   return rows[0] || null;
 }
 
-/** 체크아웃되지 않은(check_out_at IS NULL) 가장 최근 근무일 기록을 찾는다.
- *  자정을 넘겨 체크아웃하는 경우(work_date != 오늘) 대응용. */
-async function findOpenByUserId(userId) {
+/** 가장 최근 근무일 기록을 찾는다(체크아웃 여부 무관).
+ *  자정을 넘겨 체크아웃하는 경우(work_date != 오늘) 대응 및
+ *  체크아웃 재클릭(최종 클릭 시각으로 갱신) 대응용. */
+async function findLatestByUserId(userId) {
   const { rows } = await pool.query(
-    'SELECT * FROM attendances WHERE user_id = $1 AND check_out_at IS NULL ORDER BY work_date DESC LIMIT 1',
+    'SELECT * FROM attendances WHERE user_id = $1 ORDER BY work_date DESC LIMIT 1',
     [userId]
   );
   return rows[0] || null;
@@ -83,7 +84,7 @@ async function listByMonth(yyyyMm, userId = null) {
 
 module.exports = {
   findByUserIdAndWorkDate,
-  findOpenByUserId,
+  findLatestByUserId,
   create,
   updateCheckOut,
   listByUserIdAndMonth,

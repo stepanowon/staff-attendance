@@ -8,12 +8,12 @@ const SELECT_WITH_NAMES = `
 `;
 
 /** @type {import('../../domain/repositories/leaveRequestRepository.interface').LeaveRequestRepository['create']} */
-async function create({ requesterId, startDate, endDate, days, reason }) {
+async function create({ requesterId, startDate, endDate, days, reason, halfDay = null }) {
   try {
     const { rows } = await pool.query(
-      `INSERT INTO leave_requests (requester_id, start_date, end_date, days, reason)
-       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [requesterId, startDate, endDate, days, reason]
+      `INSERT INTO leave_requests (requester_id, start_date, end_date, days, reason, half_day)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [requesterId, startDate, endDate, days, reason, halfDay]
     );
     console.log('[leaveRequestRepository] 연차 신청 생성 성공:', rows[0].id);
     return rows[0];

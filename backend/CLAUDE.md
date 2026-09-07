@@ -19,6 +19,9 @@ src/
   usecases/        # 애플리케이션 로직. 리포지토리를 주입받아 사용
   controllers/     # req/res 처리, usecase 호출
   routes/          # 라우팅. /api/v1 하위에 마운트
+  middlewares/     # 인증(authenticate), RBAC(requireRole), 에러 핸들러 등
+  errors/          # AppError 및 서브클래스(BadRequestError 등)
+  utils/           # JWT, 비밀번호 해시, 유효성 검사, snake_case↔camelCase 변환 등 공통 유틸
   app.js           # composition root: 의존성 조립, express 앱 export
   server.js        # 진입점(npm start), app.listen
 ```

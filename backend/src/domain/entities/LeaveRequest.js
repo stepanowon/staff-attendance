@@ -5,6 +5,7 @@
  * @property {string} startDate
  * @property {string} endDate
  * @property {number} days
+ * @property {'am'|'pm'|null} halfDay
  * @property {string} reason
  * @property {'pending'|'approved'|'rejected'} status
  * @property {string|null} processorId

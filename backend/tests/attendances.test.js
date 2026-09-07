@@ -89,6 +89,31 @@ describe('출퇴근 API', () => {
     expect(res.body.checkOutAt).toBeDefined();
   });
 
+  it('체크아웃을 여러 번 클릭하면 최종 클릭 시각으로 checkOutAt이 갱신된다', async () => {
+    const user = await signupAndLogin('checkout-repeat');
+
+    await request(app)
+      .post('/api/v1/attendances/check-in')
+      .set('Authorization', `Bearer ${user.accessToken}`);
+
+    const first = await request(app)
+      .post('/api/v1/attendances/check-out')
+      .set('Authorization', `Bearer ${user.accessToken}`);
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    const second = await request(app)
+      .post('/api/v1/attendances/check-out')
+      .set('Authorization', `Bearer ${user.accessToken}`);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(second.body.id).toBe(first.body.id);
+    expect(new Date(second.body.checkOutAt).getTime()).toBeGreaterThan(
+      new Date(first.body.checkOutAt).getTime(),
+    );
+  });
+
   it('employee 계정으로 전체 조회(GET /attendances) 시 403을 반환한다', async () => {
     const user = await signupAndLogin('list-forbidden');
 
