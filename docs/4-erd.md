@@ -5,6 +5,7 @@
 | 버전 | 날짜       | 변경 내용 | 작성자 |
 | ---- | ---------- | --------- | ------ |
 | 0.1  | 2026-08-19 | 최초 작성 | -      |
+| 0.2  | 2026-09-07 | `leave_requests`에 `half_day`(오전/오후 반차) 컬럼 및 관련 CHECK 제약 추가(0.5일 단위 신청 지원) | -      |
 
 ## 개요
 
@@ -73,7 +74,8 @@
 | requester_id | uuid         | NOT NULL | FK → users(id)                                                         | 신청자                                                                  |
 | start_date   | date         | NOT NULL | -                                                                      | 시작일                                                                  |
 | end_date     | date         | NOT NULL | -                                                                      | 종료일                                                                  |
-| days         | numeric(4,1) | NOT NULL | CHECK (days > 0)                                                       | 신청 일수(종일 단위, 반차 미지원이므로 정수지만 향후 확장 대비 numeric) |
+| days         | numeric(4,1) | NOT NULL | CHECK (days > 0)                                                       | 신청 일수(종일 1, 반차 0.5)                                             |
+| half_day     | varchar(2)   | NULL     | CHECK (half_day IN ('am','pm'))                                       | 반차 구분(오전/오후). 종일 신청이면 NULL                               |
 | reason       | text         | NOT NULL | -                                                                      | 사유                                                                    |
 | status       | varchar(20)  | NOT NULL | DEFAULT 'pending', CHECK (status IN ('pending','approved','rejected')) | 대기중/승인됨/반려됨                                                    |
 | processor_id | uuid         | NULL     | FK → users(id)                                                         | 처리자(manager)                                                         |
@@ -86,6 +88,8 @@
 - `CHECK (end_date >= start_date)` — 시작일이 종료일보다 늦을 수 없음(PRD 8).
 - `CHECK (requester_id <> processor_id)` — 처리자≠신청자(manager 본인 신청 건 자기 승인 방지, PRD 8). `processor_id`가 NULL인 대기중 상태에서는 자연히 조건을 만족.
 - `CHECK ((status = 'pending' AND processor_id IS NULL AND processed_at IS NULL) OR (status IN ('approved','rejected') AND processor_id IS NOT NULL AND processed_at IS NOT NULL))` — 상태와 처리 정보의 정합성(대기중 재처리 방지의 데이터 근거, 실제 재처리 차단은 `status='pending'`일 때만 UPDATE를 허용하는 애플리케이션/쿼리 조건으로 처리).
+- `CHECK (half_day IS NULL OR start_date = end_date)` — 반차는 하루짜리 신청에서만 가능.
+- `CHECK (half_day IS NULL OR days = 0.5)` — 반차 신청 일수는 항상 0.5로 고정.
 
 비고: PRD 8에 따라 "동일 기간 중복 연차 신청" 검사는 1차 버전 범위에 포함하지 않으므로 겹침 방지 제약(예: EXCLUDE 제약)은 두지 않는다.
 
@@ -158,6 +162,7 @@ erDiagram
         date start_date
         date end_date
         numeric days
+        varchar half_day
         text reason
         varchar status
         timestamptz processed_at
@@ -192,3 +197,5 @@ erDiagram
 | 퇴사 처리된 사용자의 로그인/접근              | `users.status` CHECK IN ('active','inactive') + 로그인 시 애플리케이션에서 inactive 계정 403 처리                                                        |
 | 잔여 연차일수를 초과하는 신청                 | `leave_balances.remaining_days`(GENERATED) 조회 후 애플리케이션에서 신청 시점 400 차단, `used_days <= total_days` CHECK로 최종 정합성 보장               |
 | 체크인 후 체크아웃 없이 하루 종료             | `check_out_at` NULL 허용(별도 자동 마감 없음, 1차 버전 정책 그대로 반영)                                                                                 |
+| 체크아웃 버튼 재클릭                          | 별도 제약 없음(허용된 정상 흐름). 애플리케이션에서 같은 `attendances` 레코드의 `check_out_at`을 매 호출마다 UPDATE                                       |
+| 반차(오전/오후)인데 시작일≠종료일             | `leave_requests` CHECK (half_day IS NULL OR start_date = end_date), CHECK (half_day IS NULL OR days = 0.5)                                              |

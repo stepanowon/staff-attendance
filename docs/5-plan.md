@@ -5,15 +5,16 @@
 | 버전 | 날짜       | 변경 내용 | 작성자 |
 | ---- | ---------- | --------- | ------ |
 | 0.1  | 2026-08-19 | 최초 작성 | -      |
+| 0.2  | 2026-09-07 | 실제 구현과 정합성 검토 후 반영: 체크아웃 재클릭 정책, 반차(half_day) 지원(BE-12/FE-08/DB-04), 연차 발생 로직 단순화 범위 명확화, swagger.json→swagger.yaml 참조 수정, 로그인 실패 메시지 예시 정정 | -      |
 
 ## 개요
 
-본 문서는 `1-prd.md`, `2-user-scenario.md`, `3-wireframe.md`, `4-erd.md`와 `backend/swagger.json`(OpenAPI 스펙, 16개 경로 / 18개 오퍼레이션)을 근거로 구현 실행계획을 정의한다.
+본 문서는 `1-prd.md`, `2-user-scenario.md`, `3-wireframe.md`, `4-erd.md`와 `backend/swagger.yaml`(OpenAPI 스펙, 16개 경로 / 18개 오퍼레이션)을 근거로 구현 실행계획을 정의한다.
 
 작업은 **데이터베이스 → 백엔드 → 프론트엔드** 순서의 3개 티어로 나누고, 각 티어를 세부 Task로 분할한다.
 
 - DB 티어: `4-erd.md`의 `users`/`attendances`/`leave_requests`/`leave_balances` 4개 테이블과 제약조건(UNIQUE/CHECK/FK) 기준으로 세분화
-- 백엔드 티어: `1-prd.md` 5.2(Node.js+Express, Clean 아키텍처, SOLID)와 `backend/swagger.json`의 API 경로 기준으로, 공통 인프라 → 인증/미들웨어(JWT, RBAC) → 도메인별(회원가입, 로그인, 토큰재발급, 로그아웃, 사용자, 출퇴근, 연차, 연차잔여) 엔드포인트 순으로 세분화
+- 백엔드 티어: `1-prd.md` 5.2(Node.js+Express, Clean 아키텍처, SOLID)와 `backend/swagger.yaml`의 API 경로 기준으로, 공통 인프라 → 인증/미들웨어(JWT, RBAC) → 도메인별(회원가입, 로그인, 토큰재발급, 로그아웃, 사용자, 출퇴근, 연차, 연차잔여) 엔드포인트 순으로 세분화
 - 프론트엔드 티어: `1-prd.md` 5.2(React, Tanstack Query, Zustand)와 `3-wireframe.md`의 10개 화면(반응형 포함) 기준으로, 공통 인프라 → 화면별 순으로 세분화
 
 Task 번호는 티어 접두사(DB/BE/FE) + 2자리 일련번호(01, 02, ...)로 부여하며, 각 티어 내에서 선행 관계 순서대로 번호를 매긴다. P2(향후 검토) 항목은 Task로 만들지 않고 문서 맨 뒤 "향후 검토" 섹션에 목록만 남긴다.
@@ -90,6 +91,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 - `CHECK ((status = 'pending' AND processor_id IS NULL AND processed_at IS NULL) OR (status IN ('approved','rejected') AND processor_id IS NOT NULL AND processed_at IS NOT NULL))` 상태-처리정보 정합성 제약 추가.
 - 동일 기간 중복 연차 신청 방지(EXCLUDE 제약)는 1차 버전 범위 밖이므로 추가하지 않음을 주석으로 명시한다(`4-erd.md` 비고).
 - `updated_at` 트리거를 부착한다.
+- (추가, 2026-09-07) 반차(오전/오후) 지원을 위해 별도 마이그레이션(`db/migrations/0008_leave_requests_half_day.sql`)에서 `half_day`(varchar(2), CHECK IN ('am','pm')) 컬럼과 `CHECK (half_day IS NULL OR start_date = end_date)`, `CHECK (half_day IS NULL OR days = 0.5)` 제약을 추가했다(`4-erd.md` 2.3절 반영, BE-12/FE-08에서 사용).
 
 **작업 완료 조건**
 
@@ -146,7 +148,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 
 ## 2. 백엔드 티어
 
-백엔드 티어는 `1-prd.md` 5.2(Node.js + Express, Clean 아키텍처, SOLID)를 근거로 프로젝트 골격/공통 인프라 → 인증 미들웨어(JWT/RBAC) → 도메인 모델/리포지토리 계층 → `backend/swagger.json`의 8개 도메인(회원가입, 로그인, 토큰재발급, 로그아웃, 사용자, 출퇴근, 연차, 연차잔여) 엔드포인트 구현 순으로 세분화한다. swagger.json은 16개 경로, 18개 오퍼레이션으로 구성되어 있으며 아래 도메인 Task들이 이를 모두 커버한다.
+백엔드 티어는 `1-prd.md` 5.2(Node.js + Express, Clean 아키텍처, SOLID)를 근거로 프로젝트 골격/공통 인프라 → 인증 미들웨어(JWT/RBAC) → 도메인 모델/리포지토리 계층 → `backend/swagger.yaml`의 8개 도메인(회원가입, 로그인, 토큰재발급, 로그아웃, 사용자, 출퇴근, 연차, 연차잔여) 엔드포인트 구현 순으로 세분화한다. swagger.yaml은 16개 경로, 18개 오퍼레이션으로 구성되어 있으며 아래 도메인 Task들이 이를 모두 커버한다.
 
 #### BE-01. 프로젝트 초기 설정 및 Clean 아키텍처 골격
 
@@ -171,7 +173,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 
 **수행 작업**
 
-- `swagger.json`의 `ErrorResponse` 스키마(`code`, `message`)에 맞춘 공통 에러 응답 포맷을 정의한다.
+- `swagger.yaml`의 `ErrorResponse` 스키마(`code`, `message`)에 맞춘 공통 에러 응답 포맷을 정의한다.
 - 커스텀 에러 클래스(예: `BadRequestError`, `UnauthorizedError`, `ForbiddenError`, `NotFoundError`, `ConflictError`)와 이를 HTTP 상태코드(400/401/403/404/409)로 변환하는 Express 전역 에러 핸들러를 구현한다.
 - 요청 유효성 검증(필수 필드, 날짜 형식 `YYYY-MM`/`YYYY-MM-DD` 등) 공통 유틸을 구현한다.
 
@@ -266,7 +268,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 **작업 완료 조건**
 
 - [x] 올바른 이메일/비밀번호로 로그인 시 `accessToken`/`refreshToken`/`expiresIn`(43200)이 포함된 200 응답을 받는다.
-- [x] 잘못된 비밀번호로 로그인 시 401이 반환되고 에러 메시지가 "이메일 또는 비밀번호를 알 수 없음" 수준으로 계정 존재 여부를 노출하지 않는다.
+- [x] 잘못된 비밀번호로 로그인 시 401이 반환되고 "이메일 또는 비밀번호가 올바르지 않습니다"처럼 계정 존재 여부를 노출하지 않는 공통 에러 메시지가 표시된다.
 - [x] `status='inactive'` 계정으로 로그인 시 403이 반환된다.
 
 #### BE-08. 토큰 재발급 (Auth: refresh)
@@ -324,7 +326,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 **수행 작업**
 
 - `POST /attendances/check-in`: 서버 시각(KST) 기준으로 당일(`work_date`) 체크인 레코드를 생성한다. 이미 당일 체크인 기록이 있으면 409.
-- `POST /attendances/check-out`: 당일 체크인 레코드가 있는 경우에만 체크아웃 시각을 기록(UPDATE)한다. 체크인 기록이 없으면 400. 자정을 넘겨도 체크인일의 `work_date`에 귀속시킨다.
+- `POST /attendances/check-out`: 사용자의 가장 최근 근무 기록(체크아웃 여부·날짜 무관)을 찾아 체크아웃 시각을 기록(UPDATE)한다. 근무 기록 자체가 없으면 400. 자정을 넘겨도 체크인일의 `work_date`에 귀속시킨다. 체크인과 달리 여러 번 호출 가능하며, 매번 최종 호출 시각으로 `checkOutAt`을 덮어쓴다.
 - `GET /attendances/me`: `month`(YYYY-MM) 쿼리로 본인의 월별 출퇴근 목록을 조회한다.
 - `GET /attendances`: manager 전용, `month`(필수)+`userId`(선택) 쿼리로 전체/개별 직원의 월별 출퇴근 목록을 조회한다. employee 접근 시 403.
 
@@ -334,6 +336,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 - [x] 당일 재차 체크인 시도 시 409가 반환된다.
 - [x] 체크인 없이 체크아웃 시도 시 400이 반환된다.
 - [x] 체크인 후 체크아웃 시 200과 `checkOutAt`이 채워진 `Attendance`가 반환된다.
+- [x] 체크아웃을 여러 번 호출하면 같은 레코드의 `checkOutAt`이 최종 호출 시각으로 갱신된다.
 - [x] employee 계정으로 `GET /attendances`(전체 조회) 호출 시 403이 반환된다.
 - [x] `GET /attendances/me?month=YYYY-MM` 호출 시 해당 월 기록만 반환된다.
 
@@ -343,7 +346,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 
 **수행 작업**
 
-- `POST /leave-requests`: employee/manager 공통으로 본인 명의 연차를 신청한다. `start_date > end_date`이면 400, 신청 일수가 `leave_balances.remaining_days`를 초과하면 400("잔여 연차일수가 부족합니다").
+- `POST /leave-requests`: employee/manager 공통으로 본인 명의 연차를 신청한다. `start_date > end_date`이면 400, 신청 일수가 `leave_balances.remaining_days`를 초과하면 400("잔여 연차일수가 부족합니다"). `halfDay`('am'|'pm') 지정 시 0.5일 반차로 처리하며, 이때 `start_date`와 `end_date`가 다르면 400.
 - `GET /leave-requests`: manager 전용, `status` 쿼리(선택)로 전체 연차 신청 목록 조회. employee 접근 시 403.
 - `GET /leave-requests/me`: 본인이 신청한 연차 신청 내역 조회.
 - `PATCH /leave-requests/{id}/approve`: `status='pending'`인 건만 승인 처리, 처리자/처리시각 기록, `leave_balances.used_days` 차감(증가). 신청자 본인이 처리자와 같으면 403. 이미 처리된 건이면 409. 대상 없음 404.
@@ -358,6 +361,8 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 - [x] 다른 manager가 승인 처리 시 200과 함께 `status='approved'`, `processorId`, `processedAt`이 채워지고 신청자의 `leave_balances.used_days`가 증가한다.
 - [x] 이미 처리된 건을 재차 승인/반려 시도 시 409가 반환된다.
 - [x] employee 계정으로 `GET /leave-requests`(전체 조회) 호출 시 403이 반환된다.
+- [x] `halfDay='am'`으로 신청 시 201과 함께 `days=0.5`, `halfDay='am'`인 `LeaveRequest`가 반환된다.
+- [x] 반차인데 시작일과 종료일이 다르면 400이 반환된다.
 
 #### BE-13. 연차 잔여 (LeaveBalances) 및 연차 발생 로직
 
@@ -366,14 +371,14 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 **수행 작업**
 
 - `GET /leave-balances/me`: 본인의 `LeaveBalance`(총 부여일수/사용일수/잔여일수)를 조회한다.
-- 연차 발생 규칙(PRD 5.1 최소안)을 애플리케이션 로직으로 구현한다: 입사 만 1년 미만은 매월 만근 시 1일씩 `total_days` 가산, 만 1년 이상은 연 15일을 입사일 기준으로 일괄 부여. 배치 실행 방식(스케줄러 또는 수동 트리거 스크립트)을 결정하고 구현한다.
+- 연차 발생 규칙(PRD 5.1 최소안)을 애플리케이션 로직으로 구현한다: 입사 만 1년 미만은 1일씩, 만 1년 이상은 15일을 `total_days`에 가산하는 수동 트리거 스크립트(`backend/scripts/accrueLeave.js`)로 구현한다. 만근 여부 검증이나 실행 주기(월간/연간) 가드는 코드에 두지 않고, 관리자가 정책에 맞는 시점에만 실행하는 것을 전제로 한다(`ponytail:` 주석으로 단순화 범위 명시).
 - 연차 발생 로직은 BE-12(연차 신청/승인) 흐름과 독립적으로 `leave_balances.total_days`만 갱신함을 보장한다.
 
 **작업 완료 조건**
 
 - [x] `GET /leave-balances/me` 호출 시 `totalDays`/`usedDays`/`remainingDays`가 포함된 200 응답을 받는다.
-- [x] 입사 1년 미만 사용자에 대해 배치(또는 트리거 스크립트) 실행 시 `total_days`가 1 증가함을 확인한다.
-- [x] 입사 1년 이상 사용자에 대해 배치 실행 시 입사일 기준 주기로 `total_days`가 15 증가(또는 최초 1회 15로 설정)함을 확인한다.
+- [x] 입사 1년 미만 사용자에 대해 트리거 스크립트 실행 시 `total_days`가 1 증가함을 확인한다.
+- [x] 입사 1년 이상 사용자에 대해 트리거 스크립트 실행 시 `total_days`가 15 증가함을 확인한다(실행할 때마다 무조건 가산되므로 중복 실행 방지는 운영 정책으로 통제).
 - [x] `remaining_days`는 GENERATED 컬럼이므로 별도 코드 없이 자동 반영됨을 확인한다.
 
 ### 백엔드 티어 Task 목록
@@ -423,7 +428,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 - Tanstack Query `QueryClient`를 설정하고 앱 루트에 Provider를 구성한다.
 - Access Token을 자동으로 `Authorization` 헤더에 부착하는 API 클라이언트(axios/fetch wrapper)를 구현한다.
 - 401 응답 수신 시 Refresh Token으로 자동 재발급을 시도하고, 재발급도 실패하면 로그아웃 처리 후 로그인 화면으로 리다이렉트하는 인터셉터를 구현한다(PRD 8 엣지 케이스).
-- `swagger.json`의 16개 경로에 대응하는 API 함수 모듈(`api/auth.js`, `api/users.js`, `api/attendances.js`, `api/leaveRequests.js`, `api/leaveBalances.js`)의 골격을 정의한다.
+- `swagger.yaml`의 16개 경로에 대응하는 API 함수 모듈(`api/auth.js`, `api/users.js`, `api/attendances.js`, `api/leaveRequests.js`, `api/leaveBalances.js`)의 골격을 정의한다.
 
 **작업 완료 조건**
 
@@ -505,7 +510,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 
 - `3-wireframe.md` 3번 화면대로 오늘의 근태(체크인/체크아웃 시각), 출근/퇴근 버튼, 이번 달 요약(출근일수, 잔여 연차) 카드를 구현한다.
 - `POST /attendances/check-in`/`check-out` 연동 및 상태에 따른 버튼 활성/비활성 전환을 구현한다.
-- 체크인 완료 전 체크아웃 버튼 비활성화, 체크인/체크아웃 완료 후 각각 "완료(HH:MM)" 표시로 전환한다.
+- 체크인 완료 전 체크아웃 버튼 비활성화, 체크인 완료 후 체크인 버튼은 "완료(HH:MM)"로 비활성화 전환한다. 체크아웃 버튼은 체크인 완료 후 여러 번 클릭 가능하도록 계속 활성 상태를 유지하며, 클릭할 때마다 체크아웃 시각 표시를 갱신한다.
 - 409/400 에러 발생 시 토스트로 에러 메시지를 표시한다.
 - 모바일(~767px)에서 버튼이 세로 스택+폭 100%로 전환되는 레이아웃을 구현한다.
 
@@ -514,7 +519,8 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 - [x] 체크인 전 상태에서는 "퇴근" 버튼이 비활성화되어 있다.
 - [x] 출근 체크인 클릭 시 성공하면 버튼이 "체크인 완료(HH:MM)"로 즉시 전환되고 퇴근 버튼이 활성화된다.
 - [x] 체크인 완료 상태에서 체크인 버튼이 비활성화되어 재클릭이 불가능하다.
-- [x] 퇴근 체크아웃 클릭 시 성공하면 버튼이 "체크아웃 완료(HH:MM)"로 전환된다.
+- [x] 퇴근 체크아웃 클릭 시 성공하면 체크아웃 시각 표시가 갱신되고, 버튼은 비활성화되지 않아 재클릭할 수 있다.
+- [x] 체크아웃 버튼을 여러 번 클릭하면 체크아웃 시각이 마지막 클릭 시각으로 갱신된다.
 - [x] 이번 달 요약 카드에 본인 출근일수와 잔여 연차일수가 표시된다.
 
 #### FE-08. 연차 신청 화면 (employee/manager 공통)
@@ -523,9 +529,10 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 
 **수행 작업**
 
-- `3-wireframe.md` 4번 화면대로 잔여 연차 표시, 시작일/종료일 date picker, 자동 계산된 신청 일수, 사유 입력, "신청" 버튼, 하단 "내 연차 신청 내역" 목록을 구현한다.
+- `3-wireframe.md` 4번 화면대로 잔여 연차 표시, 시작일/종료일 date picker, 구분(종일/오전/오후) 드롭다운, 자동 계산된 신청 일수, 사유 입력, "신청" 버튼, 하단 "내 연차 신청 내역" 목록을 구현한다.
 - `POST /leave-requests`, `GET /leave-requests/me`, `GET /leave-balances/me` 연동을 구현한다.
 - 시작일 > 종료일 클라이언트 유효성 검증과 서버 400 응답 처리, 잔여 연차 초과(400) 에러 표시를 구현한다.
+- 구분 드롭다운 기본값은 "종일"이며, "오전"/"오후" 선택 시 종료일을 시작일과 같은 값으로 자동 고정하고 비활성화, 신청 일수를 0.5일로 표시하며 `halfDay` 필드를 함께 전송한다.
 - 신청 성공 시 목록에 "대기중" 상태로 즉시 반영(쿼리 무효화/리패치)한다.
 
 **작업 완료 조건**
@@ -533,6 +540,8 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 - [x] 시작일이 종료일보다 늦게 입력되면 제출 전 클라이언트에서 즉시 경고가 표시된다.
 - [x] 잔여일수를 초과하는 신청 제출 시 "잔여 연차일수가 부족합니다" 에러가 표시되고 목록에 추가되지 않는다.
 - [x] 정상 신청 성공 시 목록 최상단(또는 해당 위치)에 "대기중" 상태로 즉시 노출된다.
+- [x] 구분을 "오전"으로 선택하면 종료일이 시작일과 같아지고 비활성화되며, 신청 일수가 0.5일로 표시된다.
+- [x] 반차로 정상 제출된 건은 "내 연차 신청 내역" 목록의 구분 컬럼에 "오전 반차"/"오후 반차"로 표시된다.
 
 #### FE-09. 연차 승인 관리 화면 (manager)
 

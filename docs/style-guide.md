@@ -7,6 +7,7 @@
 | 0.1  | 2026-09-06 | 최초 작성 | -      |
 | 0.2  | 2026-09-06 | 유사 앱 스크린샷 참고해 좌측 사이드바 네비게이션 + 그린 액센트로 전환 | -      |
 | 0.3  | 2026-09-06 | Bootstrap 5 기반으로 전환. 커스텀 CSS 디자인 시스템 폐기, Bootstrap 유틸리티/컴포넌트 클래스 사용으로 전환 | -      |
+| 0.4  | 2026-09-07 | 실제 코드와 정합성 검토: 컴포넌트 매핑 표의 누락 클래스(`bg-white`, `modal-dialog-centered`, `show`, `p-3`, `border-0`) 추가, 모바일 드로어 설명 정확화 | -      |
 
 ## 개요
 
@@ -45,7 +46,7 @@ Bootstrap 기본 브레이크포인트(`md`: 768px~)를 그대로 사용한다.
 
 - 상단바(`.navbar`): 높이 60px, 좌측 로고, 우측 사용자명+역할배지+로그아웃(768px 미만에서는 햄버거 버튼만).
 - 좌측 사이드바(768px~): 상단바 아래 고정, 폭 220px. `position-fixed` + `layout.css`의 정확한 `top`/`width` 값(Bootstrap 유틸리티는 `!important`가 붙어 있어 이 값들은 유틸리티 클래스로 표현하지 않고 커스텀 셀렉터로만 지정한다).
-- 모바일(~767px): 사이드바 대신 상단바 햄버거 버튼 → Bootstrap `offcanvas offcanvas-start` 패턴(React 상태로 open/close 제어)의 풀스크린 드로어.
+- 모바일(~767px): 사이드바 대신 상단바 햄버거 버튼 → Bootstrap `offcanvas offcanvas-start` 패턴(React 상태로 open/close 제어)의 드로어. 별도 폭 오버라이드 없이 Bootstrap 기본값(최대 400px, `max-width:100%`)을 사용하므로 일반적인 폰 화면 폭에서는 사실상 전체 화면을 채운다.
 - 본문 영역(`.app-content`): `max-width: 1100px`, Bootstrap 패딩 유틸리티(`p-3 p-md-4`) 사용.
 
 ---
@@ -58,10 +59,10 @@ UI 키트(`src/components/ui/*.jsx`)는 아래처럼 Bootstrap 클래스를 그�
 | -------- | --------------------------------------------------------------------- |
 | Button   | `btn btn-success`(primary) / `btn btn-outline-secondary`(secondary) / `btn btn-danger`(danger). `disabled` 속성은 Bootstrap이 자동으로 흐리게 표시한다 |
 | Input    | `form-label` + `form-control`(`is-invalid` + `invalid-feedback`으로 에러 표시) |
-| Card     | `card shadow-sm` + `card-header`/`card-body`                          |
+| Card     | `card shadow-sm` + `card-header bg-white`/`card-body`                 |
 | Badge    | `badge rounded-pill text-bg-{success|warning|danger|secondary}`       |
-| Modal    | `modal d-block` + `modal-dialog` + `modal-content` + 별도 `modal-backdrop`(React가 open 상태를 직접 제어하므로 Bootstrap JS는 사용하지 않는다) |
-| Toast    | `toast-container position-fixed top-0 end-0` 안에 `toast show text-bg-{success|danger}` |
+| Modal    | `modal d-block` + `modal-dialog modal-dialog-centered` + `modal-content` + 별도 `modal-backdrop show`(React가 open 상태를 직접 제어하므로 Bootstrap JS는 사용하지 않는다) |
+| Toast    | `toast-container position-fixed top-0 end-0 p-3` 안에 `toast show border-0 text-bg-{success|danger}` |
 | 안내 배너 | `alert alert-light border small`                                     |
 | 테이블   | `table table-striped align-middle`                                    |
 
