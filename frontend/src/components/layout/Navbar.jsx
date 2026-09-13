@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore.js'
 import Badge from '../ui/Badge.jsx'
-
-const ROLE_LABEL = { manager: '관리자', employee: '직원' }
+import { ROLE_LABEL } from '../../constants/labels.js'
 
 const MENUS_BY_ROLE = {
   employee: [

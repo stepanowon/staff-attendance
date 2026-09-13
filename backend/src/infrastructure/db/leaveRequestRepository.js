@@ -79,8 +79,8 @@ async function listAll({ status = null, month = null, userId = null } = {}) {
 }
 
 /** @type {import('../../domain/repositories/leaveRequestRepository.interface').LeaveRequestRepository['updateStatusIfPending']} */
-async function updateStatusIfPending(id, { status, processorId, processedAt }) {
-  const { rows, rowCount } = await pool.query(
+async function updateStatusIfPending(id, { status, processorId, processedAt }, client = pool) {
+  const { rows, rowCount } = await client.query(
     `UPDATE leave_requests
      SET status = $1, processor_id = $2, processed_at = $3
      WHERE id = $4 AND status = 'pending'

@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { useAuthStore } from '../store/authStore.js'
 import { useLeaveRequestsManage, useApproveLeaveRequest, useRejectLeaveRequest } from '../hooks/useLeaveRequestsManage.js'
 import { Button, Badge, Modal, useToast } from '../components/ui/index.js'
-
-const STATUS_LABEL = { pending: '대기중', approved: '승인됨', rejected: '반려됨' }
-const UNIT_LABEL = { am: '오전 반차', pm: '오후 반차' }
+import { LEAVE_STATUS_LABEL as STATUS_LABEL, LEAVE_UNIT_LABEL as UNIT_LABEL } from '../constants/labels.js'
+import { getErrorMessage } from '../utils/apiError.js'
 
 export default function LeaveRequestsManagePage() {
   const [filter, setFilter] = useState('pending')
@@ -28,7 +27,7 @@ export default function LeaveRequestsManagePage() {
         if (err.response?.status === 409) {
           showToast('이미 처리된 신청입니다', 'error')
         } else {
-          showToast(err.response?.data?.message ?? '처리에 실패했습니다', 'error')
+          showToast(getErrorMessage(err, '처리에 실패했습니다'), 'error')
         }
         closeConfirm()
       },

@@ -1,17 +1,9 @@
 const request = require('supertest');
 const app = require('../src/app');
 const pool = require('../src/config/db');
+const { uniqueUser: makeUniqueUser } = require('./helpers/testUsers');
 
-const uniqueUser = (tag) => {
-  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  return {
-    email: `test-login-${tag}-${suffix}@test.com`,
-    name: '테스트사용자',
-    employeeNo: `LOGIN-${suffix}`,
-    hireDate: '2026-01-02',
-    password: 'password123',
-  };
-};
+const uniqueUser = (tag) => makeUniqueUser('LOGIN', tag);
 
 const signup = (body) => request(app).post('/api/v1/auth/signup').send(body);
 

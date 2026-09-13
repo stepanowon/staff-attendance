@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { Button, Card, Badge, useToast } from '../components/ui/index.js'
 import { useMyLeaveBalance, useMyLeaveRequestsList, useCreateLeaveRequest } from '../hooks/useMyLeaveRequests.js'
+import { LEAVE_STATUS_LABEL as STATUS_LABEL, LEAVE_UNIT_LABEL as UNIT_LABEL } from '../constants/labels.js'
+import { formatDate, addDays } from '../utils/date.js'
 
-const STATUS_LABEL = { pending: '대기중', approved: '승인됨', rejected: '반려됨' }
-const UNIT_LABEL = { full: '종일', am: '오전 반차', pm: '오후 반차' }
+function tomorrow() {
+  return formatDate(addDays(new Date(), 1))
+}
 
 function calcDays(unit, startDate, endDate) {
   if (unit !== 'full') return startDate ? 0.5 : 0
@@ -19,8 +22,8 @@ export default function LeaveRequestsPage() {
   const createLeaveRequest = useCreateLeaveRequest()
 
   const [unit, setUnit] = useState('full')
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
+  const [startDate, setStartDate] = useState(tomorrow)
+  const [endDate, setEndDate] = useState(tomorrow)
   const [reason, setReason] = useState('')
 
   const isHalfDay = unit !== 'full'
@@ -47,8 +50,8 @@ export default function LeaveRequestsPage() {
         onSuccess: () => {
           showToast('연차 신청이 접수되었습니다')
           setUnit('full')
-          setStartDate('')
-          setEndDate('')
+          setStartDate(tomorrow())
+          setEndDate(tomorrow())
           setReason('')
         },
       },

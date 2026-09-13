@@ -1,25 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { screen, within, fireEvent, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { ToastProvider } from '../../components/ui/index.js'
 import { server } from '../../test/mswServer.js'
+import { renderWithProviders } from '../../test/renderWithProviders.jsx'
 import LeaveRequestsPage from '../LeaveRequestsPage.jsx'
 
 const BASE = 'http://localhost:3000/api/v1'
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <MemoryRouter>
-          <LeaveRequestsPage />
-        </MemoryRouter>
-      </ToastProvider>
-    </QueryClientProvider>,
-  )
+  return renderWithProviders(<LeaveRequestsPage />, { withRouter: true, withToast: true })
 }
 
 function getInputByLabel(text) {

@@ -1,4 +1,5 @@
-const { NotFoundError, ForbiddenError, ConflictError } = require('../../errors/AppError');
+const { NotFoundError, ForbiddenError, ConflictError, BadRequestError } = require('../../errors/AppError');
+const { withTransaction } = require('../../infrastructure/db/withTransaction');
 
 function assertProcessable(record, processorId) {
   if (!record) {
@@ -15,16 +16,29 @@ function createApproveLeaveRequestUsecase({ leaveRequestRepository, leaveBalance
       const record = await leaveRequestRepository.findById(id);
       assertProcessable(record, processorId);
 
-      const updated = await leaveRequestRepository.updateStatusIfPending(id, {
-        status: 'approved',
-        processorId,
-        processedAt: new Date().toISOString(),
-      });
-      if (!updated) {
-        throw new ConflictError('LEAVE_REQUEST_ALREADY_PROCESSED', '이미 처리된 신청입니다');
+      let updated;
+      try {
+        // 상태 변경(approved)과 사용일수 차감을 한 트랜잭션으로 묶어, 중간에
+        // used_days<=total_days CHECK 위반이 나도 상태 변경까지 함께 롤백되게 한다.
+        updated = await withTransaction(async (client) => {
+          const result = await leaveRequestRepository.updateStatusIfPending(
+            id,
+            { status: 'approved', processorId, processedAt: new Date().toISOString() },
+            client,
+          );
+          if (!result) {
+            throw new ConflictError('LEAVE_REQUEST_ALREADY_PROCESSED', '이미 처리된 신청입니다');
+          }
+          await leaveBalanceRepository.incrementUsedDays(record.requester_id, record.days, client);
+          return result;
+        });
+      } catch (err) {
+        if (err.code === '23514') {
+          throw new BadRequestError('INSUFFICIENT_LEAVE_BALANCE', '잔여 연차일수가 부족합니다');
+        }
+        throw err;
       }
 
-      await leaveBalanceRepository.incrementUsedDays(record.requester_id, record.days);
       console.log(`[approveLeaveRequest] 승인 성공: id=${id}, processorId=${processorId}`);
       return updated;
     },

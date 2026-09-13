@@ -1,6 +1,6 @@
 const { UnauthorizedError } = require('../../errors/AppError');
 const { requireFields } = require('../../utils/validate');
-const { verifyRefreshToken, signAccessToken, signRefreshToken, getAccessTokenExpiresInSeconds } = require('../../utils/jwt');
+const { verifyRefreshToken, issueTokenPair } = require('../../utils/jwt');
 
 function createRefreshTokenUsecase({ userRepository }) {
   return {
@@ -21,16 +21,8 @@ function createRefreshTokenUsecase({ userRepository }) {
         throw new UnauthorizedError('INVALID_TOKEN', '유효하지 않은 토큰입니다');
       }
 
-      const accessToken = signAccessToken({ userId: user.id, role: user.role });
-      const newRefreshToken = signRefreshToken({ userId: user.id, role: user.role });
       console.log(`[refresh] 토큰 재발급 성공: userId=${user.id}`);
-
-      return {
-        accessToken,
-        refreshToken: newRefreshToken,
-        tokenType: 'Bearer',
-        expiresIn: getAccessTokenExpiresInSeconds(),
-      };
+      return issueTokenPair({ userId: user.id, role: user.role });
     },
   };
 }

@@ -40,14 +40,14 @@ describe('leaveBalanceRepository', () => {
     expect(Number(found.total_days)).toBe(15);
   });
 
-  it('incrementUsedDays/incrementTotalDays 후 값이 반영된다', async () => {
+  it('incrementUsedDays/setTotalDays 후 값이 반영된다', async () => {
     const user = await createTestUser();
     await leaveBalanceRepository.create({ userId: user.id, totalDays: 15, usedDays: 0 });
 
     const afterUsed = await leaveBalanceRepository.incrementUsedDays(user.id, 2);
     expect(Number(afterUsed.used_days)).toBe(2);
 
-    const afterTotal = await leaveBalanceRepository.incrementTotalDays(user.id, 3);
+    const afterTotal = await leaveBalanceRepository.setTotalDays(user.id, 18);
     expect(Number(afterTotal.total_days)).toBe(18);
   });
 

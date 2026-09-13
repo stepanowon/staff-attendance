@@ -37,10 +37,21 @@ function getAccessTokenExpiresInSeconds() {
   return value * unitSeconds;
 }
 
+/** Access/Refresh Token을 함께 발급해 TokenResponse 형태로 반환한다. */
+function issueTokenPair({ userId, role }) {
+  return {
+    accessToken: signAccessToken({ userId, role }),
+    refreshToken: signRefreshToken({ userId, role }),
+    tokenType: 'Bearer',
+    expiresIn: getAccessTokenExpiresInSeconds(),
+  };
+}
+
 module.exports = {
   signAccessToken,
   signRefreshToken,
   verifyAccessToken,
   verifyRefreshToken,
   getAccessTokenExpiresInSeconds,
+  issueTokenPair,
 };

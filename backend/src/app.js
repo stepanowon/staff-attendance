@@ -12,6 +12,7 @@ const userRepository = require('./infrastructure/db/userRepository');
 const attendanceRepository = require('./infrastructure/db/attendanceRepository');
 const leaveRequestRepository = require('./infrastructure/db/leaveRequestRepository');
 const leaveBalanceRepository = require('./infrastructure/db/leaveBalanceRepository');
+const leavePolicyRepository = require('./infrastructure/db/leavePolicyRepository');
 
 const { createCheckHealthUsecase } = require('./usecases/checkHealthUsecase');
 const { createSignupUsecase } = require('./usecases/auth/signupUsecase');
@@ -32,6 +33,9 @@ const { createListMyLeaveRequestsUsecase } = require('./usecases/leaveRequests/l
 const { createApproveLeaveRequestUsecase } = require('./usecases/leaveRequests/approveLeaveRequestUsecase');
 const { createRejectLeaveRequestUsecase } = require('./usecases/leaveRequests/rejectLeaveRequestUsecase');
 const { createGetMyLeaveBalanceUsecase } = require('./usecases/leaveBalances/getMyLeaveBalanceUsecase');
+const { createListLeaveBalancesUsecase } = require('./usecases/leaveBalances/listLeaveBalancesUsecase');
+const { createGetLeavePolicyUsecase } = require('./usecases/leaveBalances/getLeavePolicyUsecase');
+const { createUpdateLeavePolicyUsecase } = require('./usecases/leaveBalances/updateLeavePolicyUsecase');
 
 const { createHealthController } = require('./controllers/healthController');
 const { createAuthController } = require('./controllers/authController');
@@ -39,6 +43,7 @@ const { createUserController } = require('./controllers/userController');
 const { createAttendanceController } = require('./controllers/attendanceController');
 const { createLeaveRequestController } = require('./controllers/leaveRequestController');
 const { createLeaveBalanceController } = require('./controllers/leaveBalanceController');
+const { createLeavePolicyController } = require('./controllers/leavePolicyController');
 
 const { createApiRouter } = require('./routes');
 const { errorHandler } = require('./middlewares/errorHandler');
@@ -48,13 +53,13 @@ const { notFoundHandler } = require('./middlewares/notFoundHandler');
 const checkHealthUsecase = createCheckHealthUsecase({
   checkDbConnection: healthRepository.checkDbConnection,
 });
-const signupUsecase = createSignupUsecase({ userRepository });
+const signupUsecase = createSignupUsecase({ userRepository, leavePolicyRepository });
 const loginUsecase = createLoginUsecase({ userRepository });
 const refreshTokenUsecase = createRefreshTokenUsecase({ userRepository });
 const logoutUsecase = createLogoutUsecase();
 const getMeUsecase = createGetMeUsecase({ userRepository });
 const changePasswordUsecase = createChangePasswordUsecase({ userRepository });
-const createManagerUsecase = createCreateManagerUsecase({ userRepository, leaveBalanceRepository });
+const createManagerUsecase = createCreateManagerUsecase({ userRepository, leaveBalanceRepository, leavePolicyRepository });
 const listUsersUsecase = createListUsersUsecase({ userRepository });
 const checkInUsecase = createCheckInUsecase({ attendanceRepository });
 const checkOutUsecase = createCheckOutUsecase({ attendanceRepository });
@@ -66,6 +71,9 @@ const listMyLeaveRequestsUsecase = createListMyLeaveRequestsUsecase({ leaveReque
 const approveLeaveRequestUsecase = createApproveLeaveRequestUsecase({ leaveRequestRepository, leaveBalanceRepository });
 const rejectLeaveRequestUsecase = createRejectLeaveRequestUsecase({ leaveRequestRepository });
 const getMyLeaveBalanceUsecase = createGetMyLeaveBalanceUsecase({ leaveBalanceRepository });
+const listLeaveBalancesUsecase = createListLeaveBalancesUsecase({ leaveBalanceRepository });
+const getLeavePolicyUsecase = createGetLeavePolicyUsecase({ leavePolicyRepository });
+const updateLeavePolicyUsecase = createUpdateLeavePolicyUsecase({ leavePolicyRepository, leaveBalanceRepository });
 
 const healthController = createHealthController(checkHealthUsecase);
 const authController = createAuthController({ signupUsecase, loginUsecase, refreshTokenUsecase, logoutUsecase });
@@ -83,7 +91,11 @@ const leaveRequestController = createLeaveRequestController({
   approveLeaveRequestUsecase,
   rejectLeaveRequestUsecase,
 });
-const leaveBalanceController = createLeaveBalanceController({ getMyLeaveBalanceUsecase });
+const leaveBalanceController = createLeaveBalanceController({
+  getMyLeaveBalanceUsecase,
+  listLeaveBalancesUsecase,
+});
+const leavePolicyController = createLeavePolicyController({ getLeavePolicyUsecase, updateLeavePolicyUsecase });
 
 const app = express();
 app.use(express.json());
@@ -97,6 +109,7 @@ app.use(
     attendanceController,
     leaveRequestController,
     leaveBalanceController,
+    leavePolicyController,
   })
 );
 

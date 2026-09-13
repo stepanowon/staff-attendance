@@ -31,9 +31,9 @@ async function countManagers() {
 }
 
 /** @type {import('../../domain/repositories/userRepository.interface').UserRepository['create']} */
-async function create({ email, name, employeeNo, hireDate, passwordHash, role }) {
+async function create({ email, name, employeeNo, hireDate, passwordHash, role }, client = pool) {
   try {
-    const { rows } = await pool.query(
+    const { rows } = await client.query(
       `INSERT INTO users (email, name, employee_no, hire_date, password_hash, role)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
       [email, name, employeeNo, hireDate, passwordHash, role]
@@ -53,7 +53,7 @@ async function updatePassword(id, passwordHash) {
 }
 
 /** @type {import('../../domain/repositories/userRepository.interface').UserRepository['createWithInitialManagerCheck']} */
-async function createWithInitialManagerCheck({ email, name, employeeNo, hireDate, passwordHash }) {
+async function createWithInitialManagerCheck({ email, name, employeeNo, hireDate, passwordHash, initialTotalDays = 0 }) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -71,8 +71,8 @@ async function createWithInitialManagerCheck({ email, name, employeeNo, hireDate
     const user = userRows[0];
 
     await client.query(
-      'INSERT INTO leave_balances (user_id, total_days, used_days) VALUES ($1, 0, 0)',
-      [user.id]
+      'INSERT INTO leave_balances (user_id, total_days, used_days) VALUES ($1, $2, 0)',
+      [user.id, initialTotalDays]
     );
 
     await client.query('COMMIT');

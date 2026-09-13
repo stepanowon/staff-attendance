@@ -2,9 +2,9 @@
 
 ## 기술스택
 
-- React(Vite, JavaScript, TypeScript 아님)
+- React 19(Vite, JavaScript, TypeScript 아님)
 - Bootstrap 5(CSS 프레임워크, `docs/style-guide.md` 참고 — 커스텀 CSS 디자인 시스템 없이 Bootstrap 클래스를 그대로 사용)
-- React Router(라우팅)
+- React Router 7(`react-router-dom`, 라우팅)
 - Tanstack Query(서버 상태/API 통신), Zustand(전역 상태 - 인증 등)
 - 테스트: Vitest + Testing Library
 

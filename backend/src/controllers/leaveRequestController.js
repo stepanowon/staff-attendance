@@ -1,4 +1,5 @@
 const { toCamelCase, toCamelCaseList } = require('../utils/caseMapper');
+const { asyncHandler } = require('../middlewares/asyncHandler');
 
 function createLeaveRequestController({
   createLeaveRequestUsecase,
@@ -8,70 +9,50 @@ function createLeaveRequestController({
   rejectLeaveRequestUsecase,
 }) {
   return {
-    async create(req, res, next) {
-      try {
-        const { startDate, endDate, reason, halfDay } = req.body;
-        const record = await createLeaveRequestUsecase.execute({
-          requesterId: req.user.id,
-          startDate,
-          endDate,
-          reason,
-          halfDay,
-        });
-        res.status(201).json(toCamelCase(record));
-      } catch (err) {
-        next(err);
-      }
-    },
+    create: asyncHandler(async (req, res) => {
+      const { startDate, endDate, reason, halfDay } = req.body;
+      const record = await createLeaveRequestUsecase.execute({
+        requesterId: req.user.id,
+        startDate,
+        endDate,
+        reason,
+        halfDay,
+      });
+      res.status(201).json(toCamelCase(record));
+    }),
 
-    async listAll(req, res, next) {
-      try {
-        const records = await listLeaveRequestsUsecase.execute({
-          status: req.query.status,
-          month: req.query.month,
-          userId: req.query.userId,
-        });
-        res.status(200).json(toCamelCaseList(records));
-      } catch (err) {
-        next(err);
-      }
-    },
+    listAll: asyncHandler(async (req, res) => {
+      const records = await listLeaveRequestsUsecase.execute({
+        status: req.query.status,
+        month: req.query.month,
+        userId: req.query.userId,
+      });
+      res.status(200).json(toCamelCaseList(records));
+    }),
 
-    async listMine(req, res, next) {
-      try {
-        const records = await listMyLeaveRequestsUsecase.execute({
-          requesterId: req.user.id,
-          month: req.query.month,
-        });
-        res.status(200).json(toCamelCaseList(records));
-      } catch (err) {
-        next(err);
-      }
-    },
+    listMine: asyncHandler(async (req, res) => {
+      const records = await listMyLeaveRequestsUsecase.execute({
+        requesterId: req.user.id,
+        month: req.query.month,
+      });
+      res.status(200).json(toCamelCaseList(records));
+    }),
 
-    async approve(req, res, next) {
-      try {
-        const record = await approveLeaveRequestUsecase.execute({
-          id: req.params.id,
-          processorId: req.user.id,
-        });
-        res.status(200).json(toCamelCase(record));
-      } catch (err) {
-        next(err);
-      }
-    },
+    approve: asyncHandler(async (req, res) => {
+      const record = await approveLeaveRequestUsecase.execute({
+        id: req.params.id,
+        processorId: req.user.id,
+      });
+      res.status(200).json(toCamelCase(record));
+    }),
 
-    async reject(req, res, next) {
-      try {
-        const record = await rejectLeaveRequestUsecase.execute({
-          id: req.params.id,
-          processorId: req.user.id,
-        });
-        res.status(200).json(toCamelCase(record));
-      } catch (err) {
-        next(err);
-      }
-    },
+    reject: asyncHandler(async (req, res) => {
+      const record = await rejectLeaveRequestUsecase.execute({
+        id: req.params.id,
+        processorId: req.user.id,
+      });
+      res.status(200).json(toCamelCase(record));
+    }),
   };
 }
 

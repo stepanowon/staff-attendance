@@ -6,13 +6,14 @@
 | ---- | ---------- | --------- | ------ |
 | 0.1  | 2026-08-19 | 최초 작성 | -      |
 | 0.2  | 2026-09-07 | `leave_requests`에 `half_day`(오전/오후 반차) 컬럼 및 관련 CHECK 제약 추가(0.5일 단위 신청 지원) | -      |
+| 0.3  | 2026-09-13 | `leave_policy`(전사 공통 연차 정책) 테이블 추가. `leave_balances.total_days` 산정 방식을 실제 구현(입사연도 기준 자동계산)에 맞게 정정 | -      |
 
 ## 개요
 
 본 문서는 `1-prd.md`(5.2 비기능 요구사항, 8. 엣지 케이스), `2-user-scenario.md`, `3-wireframe.md`를 근거로 데이터모델과 ERD를 정의한다.
 
 - DB는 Supabase의 PostgreSQL만 사용한다(Supabase Auth 등 부가 기능 미사용). 인증은 자체 구현(JWT)하며 비밀번호는 해시하여 저장한다.
-- 최소 엔티티: `users`(사용자), `attendances`(출퇴근 기록), `leave_requests`(연차 신청/승인 이력), `leave_balances`(연차 잔여일수).
+- 최소 엔티티: `users`(사용자), `attendances`(출퇴근 기록), `leave_requests`(연차 신청/승인 이력), `leave_balances`(연차 잔여일수), `leave_policy`(전사 공통 연차 정책, 단일 행).
 - 모든 시각 컬럼은 `timestamptz`로 저장하고, 애플리케이션/화면 표시는 Asia/Seoul(KST) 기준으로 변환한다. `timestamptz`는 내부적으로 UTC로 저장되므로 타임존 정보 손실이 없다.
 - 사번(`employee_no`)은 유니크 식별자다.
 
@@ -26,6 +27,7 @@
 | `attendances`    | 일자별 출퇴근(체크인/체크아웃) 기록 |
 | `leave_requests` | 연차 신청 및 승인/반려 처리 이력    |
 | `leave_balances` | 사용자별 연차 잔여일수              |
+| `leave_policy`   | 전사 공통 연차 정책(단일 행)        |
 
 ---
 
@@ -108,7 +110,23 @@
 
 - `CHECK (used_days <= total_days)` — 잔여일수가 음수가 되지 않도록 강제.
 
-비고: 연차는 신청 시점에 잔여일수 초과 여부만 검증(차단)하고, 실제 `used_days` 차감은 승인 시점에 이루어진다(시나리오 3, 4). 연차 발생(입사 1년 미만 매월 1일 / 1년 이상 연 15일 일괄 부여)은 배치/애플리케이션 로직으로 `total_days`를 증가시키며 본 문서는 스키마 범위로 규칙 상세는 다루지 않는다.
+비고: 연차는 신청 시점에 잔여일수 초과 여부만 검증(차단)하고, 실제 `used_days` 차감은 승인 시점에 이루어진다(시나리오 3, 4). `total_days`는 배치 스크립트가 아니라 `leave_policy.base_days`와 입사연도를 근거로 애플리케이션 로직(`calcTotalDays`)이 산정한다: 가입 시점에 최초 계산되어 저장되고, manager가 `leave_policy.base_days`를 변경하면 전체 사용자의 `total_days`가 트랜잭션 내에서 즉시 재계산된다(2.5절 참고). 본 문서는 스키마 범위로 계산식 상세는 다루지 않는다.
+
+### 2.5 `leave_policy` (전사 공통 연차 정책)
+
+| 컬럼명     | 타입         | NULL     | 제약조건/기본값                    | 설명                                       |
+| ---------- | ------------ | -------- | ----------------------------------- | ------------------------------------------ |
+| id         | integer      | NOT NULL | PK, DEFAULT 1, CHECK (id = 1)       | 항상 1건만 존재하는 단일 행(전사 공통 설정) |
+| base_days  | numeric(4,1) | NOT NULL | DEFAULT 0, CHECK (base_days >= 0)   | 공통 기본 연차일수(manager가 설정)         |
+| updated_at | timestamptz  | NOT NULL | DEFAULT now()                       | 갱신 시각                                  |
+
+비고: 다른 테이블과 FK 관계가 없는 독립된 단일 행 설정 테이블이다. 각 사용자의 `leave_balances.total_days`는 이 값과 `users.hire_date`(입사연도)를 근거로 계산된다:
+
+- 해당연도(올해) 입사자: `0`일 (공통 연차 미적용)
+- 전년도 입사자: `base_days` 그대로
+- 그 이전 입사자: `base_days + (지난 햇수 - 1)` — 1년 지날 때마다 1일씩 가산
+
+이 계산은 회원가입/관리자 계정 생성 시 최초 1회 수행되고, `base_days` 변경 시 전체 사용자에 대해 재계산된다(백엔드 `utils/leaveAccrual.js`의 `calcTotalDays` 참고).
 
 ---
 
@@ -120,6 +138,8 @@
 | users → leave_requests (requester_id) | 한 사용자는 여러 연차를 신청할 수 있다           | 1:N            |
 | users → leave_requests (processor_id) | 한 manager는 여러 연차 신청을 처리할 수 있다     | 1:N (nullable) |
 | users → leave_balances                | 한 사용자는 하나의 연차 잔여일수 레코드를 가진다 | 1:1            |
+
+`leave_policy`는 다른 테이블과 FK 관계가 없는 독립된 단일 행 설정 테이블이다(2.5절 참고).
 
 ---
 
@@ -178,7 +198,15 @@ erDiagram
         numeric remaining_days
         timestamptz updated_at
     }
+
+    LEAVE_POLICY {
+        integer id PK
+        numeric base_days
+        timestamptz updated_at
+    }
 ```
+
+`LEAVE_POLICY`는 다른 엔티티와 FK 관계가 없는 독립된 단일 행 설정 테이블이라 관계선 없이 표기했다.
 
 ---
 

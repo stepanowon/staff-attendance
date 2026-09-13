@@ -1,23 +1,15 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import LeaveRequestsManagePage from '../LeaveRequestsManagePage.jsx'
-import { ToastProvider } from '../../components/ui/index.js'
 import { useAuthStore } from '../../store/authStore.js'
 import { server } from '../../test/mswServer.js'
+import { renderWithProviders } from '../../test/renderWithProviders.jsx'
 
 const BASE = 'http://localhost:3000/api/v1'
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <LeaveRequestsManagePage />
-      </ToastProvider>
-    </QueryClientProvider>,
-  )
+  return renderWithProviders(<LeaveRequestsManagePage />, { withToast: true })
 }
 
 beforeEach(() => {

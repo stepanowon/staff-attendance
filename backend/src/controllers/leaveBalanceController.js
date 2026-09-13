@@ -1,15 +1,17 @@
-const { toCamelCase } = require('../utils/caseMapper');
+const { toCamelCase, toCamelCaseList } = require('../utils/caseMapper');
+const { asyncHandler } = require('../middlewares/asyncHandler');
 
-function createLeaveBalanceController({ getMyLeaveBalanceUsecase }) {
+function createLeaveBalanceController({ getMyLeaveBalanceUsecase, listLeaveBalancesUsecase }) {
   return {
-    async getMine(req, res, next) {
-      try {
-        const balance = await getMyLeaveBalanceUsecase.execute({ userId: req.user.id });
-        res.status(200).json(toCamelCase(balance));
-      } catch (err) {
-        next(err);
-      }
-    },
+    getMine: asyncHandler(async (req, res) => {
+      const balance = await getMyLeaveBalanceUsecase.execute({ userId: req.user.id });
+      res.status(200).json(toCamelCase(balance));
+    }),
+
+    listAll: asyncHandler(async (req, res) => {
+      const balances = await listLeaveBalancesUsecase.execute();
+      res.status(200).json(toCamelCaseList(balances));
+    }),
   };
 }
 

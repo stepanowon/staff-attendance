@@ -2,17 +2,9 @@ const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const app = require('../src/app');
 const pool = require('../src/config/db');
+const { uniqueUser: makeUniqueUser } = require('./helpers/testUsers');
 
-const uniqueUser = (tag) => {
-  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  return {
-    email: `test-refresh-${tag}-${suffix}@test.com`,
-    name: '테스트사용자',
-    employeeNo: `REFRESH-${suffix}`,
-    hireDate: '2026-01-02',
-    password: 'password123',
-  };
-};
+const uniqueUser = (tag) => makeUniqueUser('REFRESH', tag);
 
 describe('POST /api/v1/auth/refresh', () => {
   afterAll(() => pool.end());

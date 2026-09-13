@@ -1,34 +1,14 @@
 const request = require('supertest');
 const app = require('../src/app');
 const pool = require('../src/config/db');
+const {
+  uniqueUser: makeUniqueUser,
+  signupAndLogin: doSignupAndLogin,
+  promoteToManager,
+} = require('./helpers/testUsers');
 
-const uniqueUser = (tag) => {
-  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  return {
-    email: `test-lreq-${tag}-${suffix}@test.com`,
-    name: '테스트사용자',
-    employeeNo: `LREQ-${suffix}`,
-    hireDate: '2026-01-02',
-    password: 'password123',
-  };
-};
-
-const signupAndLogin = async (tag) => {
-  const body = uniqueUser(tag);
-  await request(app).post('/api/v1/auth/signup').send(body);
-  const res = await request(app)
-    .post('/api/v1/auth/login')
-    .send({ email: body.email, password: body.password });
-  return { ...body, accessToken: res.body.accessToken };
-};
-
-const promoteToManager = async (email) => {
-  await pool.query("UPDATE users SET role = 'manager' WHERE email = $1", [email]);
-  const res = await request(app)
-    .post('/api/v1/auth/login')
-    .send({ email, password: 'password123' });
-  return res.body.accessToken;
-};
+const uniqueUser = (tag) => makeUniqueUser('LREQ', tag);
+const signupAndLogin = (tag) => doSignupAndLogin('LREQ', tag);
 
 const setTotalDays = (email, totalDays) =>
   pool.query('UPDATE leave_balances SET total_days = $1 WHERE user_id = (SELECT id FROM users WHERE email = $2)', [

@@ -1,38 +1,22 @@
 const request = require('supertest');
 const app = require('../src/app');
 const pool = require('../src/config/db');
+const {
+  uniqueUser: makeUniqueUser,
+  signupAndLogin: doSignupAndLogin,
+  promoteToManager,
+} = require('./helpers/testUsers');
 
-const uniqueUser = (tag) => {
-  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  return {
-    email: `test-users-${tag}-${suffix}@test.com`,
-    name: '테스트사용자',
-    employeeNo: `USERS-${suffix}`,
-    hireDate: '2026-01-02',
-    password: 'password123',
-  };
-};
-
-const signup = (body) => request(app).post('/api/v1/auth/signup').send(body);
+const uniqueUser = (tag) => makeUniqueUser('USERS', tag);
+const signupAndLogin = (tag) => doSignupAndLogin('USERS', tag);
 
 const login = (email, password) =>
   request(app).post('/api/v1/auth/login').send({ email, password });
 
-const signupAndLogin = async (tag) => {
-  const body = uniqueUser(tag);
-  await signup(body);
-  const res = await login(body.email, body.password);
-  return { ...body, accessToken: res.body.accessToken };
-};
-
-const promoteToManager = (email) =>
-  pool.query("UPDATE users SET role = 'manager' WHERE email = $1", [email]);
-
 const signupAndLoginAsManager = async (tag) => {
   const user = await signupAndLogin(tag);
-  await promoteToManager(user.email);
-  const res = await login(user.email, user.password);
-  return { ...user, accessToken: res.body.accessToken };
+  const accessToken = await promoteToManager(user.email);
+  return { ...user, accessToken };
 };
 
 afterAll(() => pool.end());

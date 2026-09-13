@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { screen, fireEvent, waitFor } from '@testing-library/react'
+import { renderWithProviders } from '../../test/renderWithProviders.jsx'
 import LoginPage from '../LoginPage.jsx'
 
 const navigateMock = vi.fn()
@@ -12,14 +11,7 @@ vi.mock('react-router-dom', async () => {
 })
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
-        <LoginPage />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
+  return renderWithProviders(<LoginPage />, { withRouter: true })
 }
 
 function getInputByLabel(text) {

@@ -1,18 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { ToastProvider } from '../../components/ui/index.js'
+import { screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { renderWithProviders } from '../../test/renderWithProviders.jsx'
 import UsersPage from '../UsersPage.jsx'
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <UsersPage />
-      </ToastProvider>
-    </QueryClientProvider>,
-  )
+  return renderWithProviders(<UsersPage />, { withToast: true })
 }
 
 function getInputByLabel(text) {
@@ -64,6 +56,17 @@ describe('UsersPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '생성' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('이미 등록된 사번입니다')
+  })
+
+  it('공통 연차일수를 저장하면 성공 토스트가 표시된다', async () => {
+    renderPage()
+    await screen.findByText('박팀장')
+
+    const input = await screen.findByDisplayValue('5')
+    fireEvent.change(input, { target: { value: '10' } })
+    fireEvent.click(screen.getByRole('button', { name: '저장' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('공통 연차일수가 변경되었습니다')
   })
 
   it('정상 제출 시 성공 토스트가 표시되고 모달이 닫힌다', async () => {

@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { server } from '../../test/mswServer.js'
+import { renderWithProviders } from '../../test/renderWithProviders.jsx'
 import AttendancesMePage from '../AttendancesMePage.jsx'
 
 const BASE = 'http://localhost:3000/api/v1'
@@ -14,14 +13,7 @@ function currentMonth() {
 }
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
-        <AttendancesMePage />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
+  return renderWithProviders(<AttendancesMePage />, { withRouter: true })
 }
 
 describe('AttendancesMePage', () => {

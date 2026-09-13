@@ -1,22 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { screen, fireEvent, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { server } from '../../test/mswServer.js'
-import { ToastProvider } from '../../components/ui/index.js'
+import { renderWithProviders } from '../../test/renderWithProviders.jsx'
 import DashboardPage from '../DashboardPage.jsx'
 
 const BASE = 'http://localhost:3000/api/v1'
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <DashboardPage />
-      </ToastProvider>
-    </QueryClientProvider>,
-  )
+  return renderWithProviders(<DashboardPage />, { withToast: true })
 }
 
 describe('DashboardPage', () => {

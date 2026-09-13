@@ -1,16 +1,7 @@
 import { useState } from 'react'
 import { Badge } from '../components/ui/index.js'
 import { useMyAttendancesList, useMyLeaveRequestsByMonth } from '../hooks/useMyAttendances.js'
-
-function currentMonth() {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-}
-
-function formatTime(dateTime) {
-  if (!dateTime) return '--:--'
-  return new Date(dateTime).toTimeString().slice(0, 5)
-}
+import { formatMonth as currentMonth, formatTime } from '../utils/date.js'
 
 // 승인된 연차의 기간(startDate~endDate)을 날짜별로 펼쳐서, 조회 월에 속하고
 // 출퇴근 기록이 없는 날짜만 반환한다.

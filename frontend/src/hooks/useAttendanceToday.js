@@ -1,20 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { checkIn, checkOut, getMyAttendances } from '../api/attendances.js'
 import { getMyLeaveBalance } from '../api/leaveBalances.js'
-
-function currentMonth() {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-}
-
-function todayDate() {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
+import { formatDate, formatMonth } from '../utils/date.js'
 
 export function useAttendanceToday() {
   const queryClient = useQueryClient()
-  const month = currentMonth()
+  const month = formatMonth()
 
   const attendancesQuery = useQuery({
     queryKey: ['attendances', 'me', month],
@@ -22,12 +13,12 @@ export function useAttendanceToday() {
   })
 
   const leaveBalanceQuery = useQuery({
-    queryKey: ['leaveBalances', 'me'],
+    queryKey: ['leaveBalance', 'me'],
     queryFn: getMyLeaveBalance,
   })
 
   const attendances = attendancesQuery.data ?? []
-  const todayRecord = attendances.find((a) => a.workDate === todayDate())
+  const todayRecord = attendances.find((a) => a.workDate === formatDate())
   const workedDays = attendances.filter((a) => a.checkInAt).length
 
   const invalidateAttendances = (data) => {

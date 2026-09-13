@@ -6,10 +6,11 @@
 | ---- | ---------- | --------- | ------ |
 | 0.1  | 2026-08-19 | 최초 작성 | -      |
 | 0.2  | 2026-09-07 | 실제 구현과 정합성 검토 후 반영: 체크아웃 재클릭 정책, 반차(half_day) 지원(BE-12/FE-08/DB-04), 연차 발생 로직 단순화 범위 명확화, swagger.json→swagger.yaml 참조 수정, 로그인 실패 메시지 예시 정정 | -      |
+| 0.3  | 2026-09-13 | 연차 발생 로직을 수동 배치 스크립트에서 전사 공통 연차 정책(leave_policy) 기반 자동계산으로 전면 교체(DB-07/BE-14/FE-12 신설), 체크아웃 유효 기간(오늘/어제) 제한, 트랜잭션 처리 확대(BE-05/BE-06/BE-10/BE-12) 반영 | -      |
 
 ## 개요
 
-본 문서는 `1-prd.md`, `2-user-scenario.md`, `3-wireframe.md`, `4-erd.md`와 `backend/swagger.yaml`(OpenAPI 스펙, 16개 경로 / 18개 오퍼레이션)을 근거로 구현 실행계획을 정의한다.
+본 문서는 `1-prd.md`, `2-user-scenario.md`, `3-wireframe.md`, `4-erd.md`와 `backend/swagger.yaml`(OpenAPI 스펙, 18개 경로 / 21개 오퍼레이션)을 근거로 구현 실행계획을 정의한다.
 
 작업은 **데이터베이스 → 백엔드 → 프론트엔드** 순서의 3개 티어로 나누고, 각 티어를 세부 Task로 분할한다.
 
@@ -133,6 +134,22 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 - [x] 시드 스크립트 실행 후 manager 2명 이상, employee 2명 이상, 각 사용자 `leave_balances` 레코드가 존재한다.
 - [x] 시드 스크립트를 2회 연속 실행해도 UNIQUE 위반 없이 정상 종료된다.
 
+#### DB-07. `leave_policy` 테이블 마이그레이션
+
+- 선행 Task: DB-01
+
+**수행 작업**
+
+- `4-erd.md` 2.5절 스키마대로 `leave_policy` 테이블(단일 행 설정)을 생성한다: `id`(integer PK, DEFAULT 1, CHECK id=1), `base_days`(numeric(4,1) NOT NULL DEFAULT 0, CHECK >= 0), `updated_at`.
+- `updated_at` 자동 갱신 트리거(DB-01)를 부착한다.
+- 최초 1행(`base_days=0`)을 `ON CONFLICT DO NOTHING`으로 삽입해 애플리케이션이 항상 1건을 조회할 수 있도록 보장한다.
+
+**작업 완료 조건**
+
+- [x] `leave_policy` 테이블에 정확히 1건(`id=1`)만 존재하며, 2번째 행 INSERT 시 PK 위반으로 실패한다.
+- [x] `base_days`에 음수 UPDATE 시 CHECK 위반으로 실패한다.
+- [x] 마이그레이션을 재실행해도 기존 행이 중복 생성되지 않는다(idempotent).
+
 ### DB 티어 Task 목록
 
 | 번호  | 제목                                 | 선행 Task           |
@@ -143,12 +160,13 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 | DB-04 | `leave_requests` 테이블 마이그레이션 | DB-02               |
 | DB-05 | `leave_balances` 테이블 마이그레이션 | DB-02               |
 | DB-06 | 인덱스 및 시드 데이터                | DB-03, DB-04, DB-05 |
+| DB-07 | `leave_policy` 테이블 마이그레이션   | DB-01               |
 
 ---
 
 ## 2. 백엔드 티어
 
-백엔드 티어는 `1-prd.md` 5.2(Node.js + Express, Clean 아키텍처, SOLID)를 근거로 프로젝트 골격/공통 인프라 → 인증 미들웨어(JWT/RBAC) → 도메인 모델/리포지토리 계층 → `backend/swagger.yaml`의 8개 도메인(회원가입, 로그인, 토큰재발급, 로그아웃, 사용자, 출퇴근, 연차, 연차잔여) 엔드포인트 구현 순으로 세분화한다. swagger.yaml은 16개 경로, 18개 오퍼레이션으로 구성되어 있으며 아래 도메인 Task들이 이를 모두 커버한다.
+백엔드 티어는 `1-prd.md` 5.2(Node.js + Express, Clean 아키텍처, SOLID)를 근거로 프로젝트 골격/공통 인프라 → 인증 미들웨어(JWT/RBAC) → 도메인 모델/리포지토리 계층 → `backend/swagger.yaml`의 9개 도메인(회원가입, 로그인, 토큰재발급, 로그아웃, 사용자, 출퇴근, 연차, 연차잔여, 연차정책) 엔드포인트 구현 순으로 세분화한다. swagger.yaml은 18개 경로, 21개 오퍼레이션으로 구성되어 있으며 아래 도메인 Task들이 이를 모두 커버한다.
 
 #### BE-01. 프로젝트 초기 설정 및 Clean 아키텍처 골격
 
@@ -326,7 +344,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 **수행 작업**
 
 - `POST /attendances/check-in`: 서버 시각(KST) 기준으로 당일(`work_date`) 체크인 레코드를 생성한다. 이미 당일 체크인 기록이 있으면 409.
-- `POST /attendances/check-out`: 사용자의 가장 최근 근무 기록(체크아웃 여부·날짜 무관)을 찾아 체크아웃 시각을 기록(UPDATE)한다. 근무 기록 자체가 없으면 400. 자정을 넘겨도 체크인일의 `work_date`에 귀속시킨다. 체크인과 달리 여러 번 호출 가능하며, 매번 최종 호출 시각으로 `checkOutAt`을 덮어쓴다.
+- `POST /attendances/check-out`: 사용자의 가장 최근 근무 기록(체크아웃 여부 무관)을 찾아 체크아웃 시각을 기록(UPDATE)한다. 단, 그 기록의 `work_date`가 오늘 또는 어제(KST)가 아니면(기록 자체가 없는 경우 포함) 체크인 기록이 없는 것으로 간주해 400 — 오래된 근무일이 실수로 덮어써지는 것을 방지한다. 자정을 넘겨도 체크인일의 `work_date`에 귀속시킨다. 체크인과 달리 여러 번 호출 가능하며, 매번 최종 호출 시각으로 `checkOutAt`을 덮어쓴다.
 - `GET /attendances/me`: `month`(YYYY-MM) 쿼리로 본인의 월별 출퇴근 목록을 조회한다.
 - `GET /attendances`: manager 전용, `month`(필수)+`userId`(선택) 쿼리로 전체/개별 직원의 월별 출퇴근 목록을 조회한다. employee 접근 시 403.
 
@@ -335,6 +353,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 - [x] 당일 최초 체크인 시 201과 `checkInAt`이 채워진 `Attendance`가 반환된다.
 - [x] 당일 재차 체크인 시도 시 409가 반환된다.
 - [x] 체크인 없이 체크아웃 시도 시 400이 반환된다.
+- [x] 가장 최근 근무 기록이 오늘/어제(KST)가 아닌(오래전) 경우에도 체크인 없음과 동일하게 400이 반환되고, 해당 오래된 기록은 갱신되지 않는다.
 - [x] 체크인 후 체크아웃 시 200과 `checkOutAt`이 채워진 `Attendance`가 반환된다.
 - [x] 체크아웃을 여러 번 호출하면 같은 레코드의 `checkOutAt`이 최종 호출 시각으로 갱신된다.
 - [x] employee 계정으로 `GET /attendances`(전체 조회) 호출 시 403이 반환된다.
@@ -349,7 +368,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 - `POST /leave-requests`: employee/manager 공통으로 본인 명의 연차를 신청한다. `start_date > end_date`이면 400, 신청 일수가 `leave_balances.remaining_days`를 초과하면 400("잔여 연차일수가 부족합니다"). `halfDay`('am'|'pm') 지정 시 0.5일 반차로 처리하며, 이때 `start_date`와 `end_date`가 다르면 400.
 - `GET /leave-requests`: manager 전용, `status` 쿼리(선택)로 전체 연차 신청 목록 조회. employee 접근 시 403.
 - `GET /leave-requests/me`: 본인이 신청한 연차 신청 내역 조회.
-- `PATCH /leave-requests/{id}/approve`: `status='pending'`인 건만 승인 처리, 처리자/처리시각 기록, `leave_balances.used_days` 차감(증가). 신청자 본인이 처리자와 같으면 403. 이미 처리된 건이면 409. 대상 없음 404.
+- `PATCH /leave-requests/{id}/approve`: `status='pending'`인 건만 승인 처리, 처리자/처리시각 기록, `leave_balances.used_days` 차감(증가). 신청자 본인이 처리자와 같으면 403. 이미 처리된 건이면 409. 대상 없음 404. 상태변경+사용일수 차감은 하나의 DB 트랜잭션(`withTransaction`)으로 묶어, `used_days<=total_days` CHECK 위반 시 400("잔여 연차일수가 부족합니다")으로 응답하고 상태변경도 함께 롤백한다.
 - `PATCH /leave-requests/{id}/reject`: 승인과 동일한 검증(본인 처리 금지 403, 재처리 409, 404) 하에 반려 처리.
 
 **작업 완료 조건**
@@ -364,22 +383,41 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 - [x] `halfDay='am'`으로 신청 시 201과 함께 `days=0.5`, `halfDay='am'`인 `LeaveRequest`가 반환된다.
 - [x] 반차인데 시작일과 종료일이 다르면 400이 반환된다.
 
-#### BE-13. 연차 잔여 (LeaveBalances) 및 연차 발생 로직
+#### BE-13. 연차 잔여 (LeaveBalances) 조회
 
 - 선행 Task: BE-02, BE-03, BE-05
 
 **수행 작업**
 
 - `GET /leave-balances/me`: 본인의 `LeaveBalance`(총 부여일수/사용일수/잔여일수)를 조회한다.
-- 연차 발생 규칙(PRD 5.1 최소안)을 애플리케이션 로직으로 구현한다: 입사 만 1년 미만은 1일씩, 만 1년 이상은 15일을 `total_days`에 가산하는 수동 트리거 스크립트(`backend/scripts/accrueLeave.js`)로 구현한다. 만근 여부 검증이나 실행 주기(월간/연간) 가드는 코드에 두지 않고, 관리자가 정책에 맞는 시점에만 실행하는 것을 전제로 한다(`ponytail:` 주석으로 단순화 범위 명시).
-- 연차 발생 로직은 BE-12(연차 신청/승인) 흐름과 독립적으로 `leave_balances.total_days`만 갱신함을 보장한다.
+- `GET /leave-balances`: manager 전용, 전체 사용자의 연차 잔여현황(사번/이름/총/사용/잔여일수)을 조회한다. employee 접근 시 403.
+- `total_days`의 산정 자체는 BE-14(연차 정책)에서 다룬다. 본 Task는 조회 API만을 범위로 한다.
 
 **작업 완료 조건**
 
 - [x] `GET /leave-balances/me` 호출 시 `totalDays`/`usedDays`/`remainingDays`가 포함된 200 응답을 받는다.
-- [x] 입사 1년 미만 사용자에 대해 트리거 스크립트 실행 시 `total_days`가 1 증가함을 확인한다.
-- [x] 입사 1년 이상 사용자에 대해 트리거 스크립트 실행 시 `total_days`가 15 증가함을 확인한다(실행할 때마다 무조건 가산되므로 중복 실행 방지는 운영 정책으로 통제).
 - [x] `remaining_days`는 GENERATED 컬럼이므로 별도 코드 없이 자동 반영됨을 확인한다.
+- [x] manager 계정으로 `GET /leave-balances` 호출 시 전체 사용자 목록이 반환된다.
+- [x] employee 계정으로 `GET /leave-balances` 호출 시 403이 반환된다.
+
+#### BE-14. 연차 정책 (LeavePolicy) 및 연차 발생 로직
+
+- 선행 Task: BE-02, BE-03, BE-05, DB-07
+
+**수행 작업**
+
+- (2026-09-13 재설계) 당초 계획했던 "관리자가 수동 배치 스크립트를 실행"하는 방식(구 BE-13)은 폐기하고, 전사 공통 연차 정책(`leave_policy.base_days`)과 입사연도 기준 자동계산 방식으로 교체했다. 수동 스크립트(`backend/scripts/accrueLeave.js`)는 삭제되었다.
+- `GET /leave-policy`: manager 전용, 공통 기본 연차일수(`baseDays`)를 조회한다.
+- `PATCH /leave-policy`: manager 전용, `baseDays`를 변경한다. 저장과 동시에 전체 사용자의 `total_days`를 하나의 트랜잭션(`withTransaction`) 안에서 재계산한다: 해당연도(올해) 입사자는 0일, 전년도 입사자는 `baseDays` 그대로, 그 이전 입사자는 `baseDays+(지난 햇수-1)`(`utils/leaveAccrual.js`의 `calcTotalDays`). `used_days`는 그대로 유지되며, 재계산 중 `used_days<=total_days` CHECK 위반이 나면 전체 롤백 후 400(`INVALID_TOTAL_DAYS`)을 반환한다.
+- 회원가입(BE-06)과 관리자 계정 생성(BE-10) 시점에도 동일한 `calcTotalDays` 공식으로 초기 `total_days`를 계산해 부여한다.
+
+**작업 완료 조건**
+
+- [x] `GET /leave-policy` 호출 시 `baseDays`가 포함된 200 응답을 받는다. employee 접근 시 403.
+- [x] `PATCH /leave-policy`로 `baseDays`를 변경하면 200과 함께 전체 사용자의 `leave_balances.total_days`가 새 규칙대로 즉시 재계산됨을 확인한다(사용일수는 유지).
+- [x] 올해 입사한 사용자가 가입하면 `total_days=0`으로 생성된다.
+- [x] 전년도 입사자는 `total_days=baseDays`, 그 이전 입사자는 `baseDays+(지난 햇수-1)`로 계산됨을 확인한다.
+- [x] employee 계정으로 `PATCH /leave-policy` 호출 시 403이 반환된다.
 
 ### 백엔드 티어 Task 목록
 
@@ -397,7 +435,8 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 | BE-10 | 사용자 (Users)                              | BE-02, BE-03, BE-05, BE-06 |
 | BE-11 | 출퇴근 (Attendances)                        | BE-02, BE-03, BE-05        |
 | BE-12 | 연차 (LeaveRequests)                        | BE-02, BE-03, BE-05        |
-| BE-13 | 연차 잔여 (LeaveBalances) 및 연차 발생 로직 | BE-02, BE-03, BE-05        |
+| BE-13 | 연차 잔여 (LeaveBalances) 조회              | BE-02, BE-03, BE-05        |
+| BE-14 | 연차 정책 (LeavePolicy) 및 연차 발생 로직   | BE-02, BE-03, BE-05, DB-07 |
 
 ---
 
@@ -428,7 +467,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 - Tanstack Query `QueryClient`를 설정하고 앱 루트에 Provider를 구성한다.
 - Access Token을 자동으로 `Authorization` 헤더에 부착하는 API 클라이언트(axios/fetch wrapper)를 구현한다.
 - 401 응답 수신 시 Refresh Token으로 자동 재발급을 시도하고, 재발급도 실패하면 로그아웃 처리 후 로그인 화면으로 리다이렉트하는 인터셉터를 구현한다(PRD 8 엣지 케이스).
-- `swagger.yaml`의 16개 경로에 대응하는 API 함수 모듈(`api/auth.js`, `api/users.js`, `api/attendances.js`, `api/leaveRequests.js`, `api/leaveBalances.js`)의 골격을 정의한다.
+- `swagger.yaml`의 18개 경로에 대응하는 API 함수 모듈(`api/auth.js`, `api/users.js`, `api/attendances.js`, `api/leaveRequests.js`, `api/leaveBalances.js`, `api/leavePolicy.js`)의 골격을 정의한다.
 
 **작업 완료 조건**
 
@@ -599,7 +638,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 
 #### FE-12. 사용자 관리 / 관리자 계정 생성 화면 (manager)
 
-- 선행 Task: FE-04, BE-10
+- 선행 Task: FE-04, BE-10, BE-13, BE-14
 
 **수행 작업**
 
@@ -608,6 +647,8 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 - 사번 중복(409) 에러 표시, 생성 성공 시 완료 메시지와 목록 즉시 반영(쿼리 무효화)을 구현한다.
 - employee 계정이 URL로 직접 접근 시 접근 차단 안내를 표시한다(라우트 가드 FE-03과 연계).
 - 모바일(~767px)에서 생성 폼이 풀스크린으로 전환된다.
+- (2026-09-13 추가) "공통 연차일수 설정" 카드를 추가한다: `GET/PATCH /leave-policy` 연동, 저장 성공 시 전체 재계산 안내 토스트를 표시한다.
+- (2026-09-13 추가) 사용자 목록 테이블에 "총 연차일수"/"사용·잔여 연차" 컬럼(읽기 전용)을 추가한다: `GET /leave-balances` 연동, `userId` 기준으로 사용자 목록과 매칭해 표시한다. 개별 직원의 총연차를 직접 수정하는 UI는 두지 않는다.
 
 **작업 완료 조건**
 
@@ -615,6 +656,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 - [x] 관리자 계정 생성 폼 제출 시 성공하면 목록에 신규 manager가 즉시 반영된다.
 - [x] 중복 사번으로 생성 시도 시 에러 메시지가 표시되고 목록이 변경되지 않는다.
 - [x] employee 계정으로 이 화면 URL 접근 시 접근이 차단된다.
+- [x] "공통 연차일수 설정" 카드에서 값을 저장하면 성공 토스트가 표시되고, 사용자 목록의 총/사용/잔여 연차 컬럼이 재계산된 값으로 갱신된다.
 
 #### FE-13. 내 정보 / 비밀번호 변경 화면
 
@@ -649,7 +691,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 | FE-09 | 연차 승인 관리 화면 (manager)                    | FE-04, BE-12        |
 | FE-10 | 내 근태 현황 조회 화면 (employee, 월별)          | FE-04, BE-11        |
 | FE-11 | 전체 근태 현황 조회 화면 (manager, 월+대상 선택) | FE-04, BE-11, BE-12 |
-| FE-12 | 사용자 관리 / 관리자 계정 생성 화면 (manager)    | FE-04, BE-10        |
+| FE-12 | 사용자 관리 / 관리자 계정 생성 화면 (manager)    | FE-04, BE-10, BE-13, BE-14 |
 | FE-13 | 내 정보 / 비밀번호 변경 화면                     | FE-04, BE-10        |
 
 ---
@@ -669,7 +711,7 @@ DB 티어는 `4-erd.md` 2절의 테이블 스키마와 제약조건을 근거로
 
 | 티어           | Task 개수 |
 | -------------- | --------- |
-| DB             | 6         |
-| 백엔드(BE)     | 13        |
+| DB             | 7         |
+| 백엔드(BE)     | 14        |
 | 프론트엔드(FE) | 13        |
-| **합계**       | **32**    |
+| **합계**       | **34**    |

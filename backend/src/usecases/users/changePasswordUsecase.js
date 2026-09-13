@@ -1,6 +1,6 @@
 const { BadRequestError } = require('../../errors/AppError');
 const { hashPassword, comparePassword } = require('../../utils/password');
-const { signAccessToken, signRefreshToken, getAccessTokenExpiresInSeconds } = require('../../utils/jwt');
+const { issueTokenPair } = require('../../utils/jwt');
 
 function createChangePasswordUsecase({ userRepository }) {
   return {
@@ -20,15 +20,7 @@ function createChangePasswordUsecase({ userRepository }) {
       await userRepository.updatePassword(userId, passwordHash);
       console.log(`[changePassword] 비밀번호 변경 성공: ${userId}`);
 
-      const accessToken = signAccessToken({ userId: user.id, role: user.role });
-      const refreshToken = signRefreshToken({ userId: user.id, role: user.role });
-
-      return {
-        accessToken,
-        refreshToken,
-        tokenType: 'Bearer',
-        expiresIn: getAccessTokenExpiresInSeconds(),
-      };
+      return issueTokenPair({ userId: user.id, role: user.role });
     },
   };
 }

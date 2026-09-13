@@ -1,15 +1,7 @@
 import { useState } from 'react'
 import { useAllAttendances, useAllLeaveRequestsByMonth, useUsersList } from '../hooks/useAllAttendances.js'
-
-const STATUS_LABEL = { pending: '대기중', approved: '승인됨', rejected: '반려됨' }
-
-function currentMonth() {
-  return new Date().toISOString().slice(0, 7)
-}
-
-function formatTime(isoString) {
-  return new Date(isoString).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })
-}
+import { LEAVE_STATUS_LABEL as STATUS_LABEL } from '../constants/labels.js'
+import { formatMonth as currentMonth, formatTime } from '../utils/date.js'
 
 function buildSummary(users, attendances, leaveRequests) {
   return users.map((u) => {

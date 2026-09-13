@@ -1,43 +1,28 @@
 const { toCamelCase } = require('../utils/caseMapper');
+const { sanitizeUser } = require('../utils/sanitizeUser');
+const { asyncHandler } = require('../middlewares/asyncHandler');
 
 function createAuthController({ signupUsecase, loginUsecase, refreshTokenUsecase, logoutUsecase }) {
   return {
-    async signup(req, res, next) {
-      try {
-        const user = await signupUsecase.execute(req.body);
-        const { password_hash, ...rest } = user;
-        res.status(201).json(toCamelCase(rest));
-      } catch (err) {
-        next(err);
-      }
-    },
+    signup: asyncHandler(async (req, res) => {
+      const user = await signupUsecase.execute(req.body);
+      res.status(201).json(toCamelCase(sanitizeUser(user)));
+    }),
 
-    async login(req, res, next) {
-      try {
-        const result = await loginUsecase.execute(req.body);
-        res.status(200).json(result);
-      } catch (err) {
-        next(err);
-      }
-    },
+    login: asyncHandler(async (req, res) => {
+      const result = await loginUsecase.execute(req.body);
+      res.status(200).json(result);
+    }),
 
-    async refresh(req, res, next) {
-      try {
-        const result = await refreshTokenUsecase.execute(req.body);
-        res.status(200).json(result);
-      } catch (err) {
-        next(err);
-      }
-    },
+    refresh: asyncHandler(async (req, res) => {
+      const result = await refreshTokenUsecase.execute(req.body);
+      res.status(200).json(result);
+    }),
 
-    async logout(req, res, next) {
-      try {
-        await logoutUsecase.execute();
-        res.status(204).end();
-      } catch (err) {
-        next(err);
-      }
-    },
+    logout: asyncHandler(async (req, res) => {
+      await logoutUsecase.execute();
+      res.status(204).end();
+    }),
   };
 }
 

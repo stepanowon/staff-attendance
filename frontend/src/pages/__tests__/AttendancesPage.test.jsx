@@ -1,15 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { screen, fireEvent, waitFor } from '@testing-library/react'
+import { renderWithProviders } from '../../test/renderWithProviders.jsx'
 import AttendancesPage from '../AttendancesPage.jsx'
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <AttendancesPage />
-    </QueryClientProvider>,
-  )
+  return renderWithProviders(<AttendancesPage />)
 }
 
 describe('AttendancesPage', () => {

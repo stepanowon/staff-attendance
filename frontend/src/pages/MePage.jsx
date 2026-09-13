@@ -3,8 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { getMe } from '../api/users.js'
 import { Card, Button, Badge, Input, useToast } from '../components/ui/index.js'
 import { useChangePassword } from '../hooks/useChangePassword.js'
-
-const ROLE_LABEL = { manager: '관리자', employee: '직원' }
+import { ROLE_LABEL } from '../constants/labels.js'
+import { getErrorMessage } from '../utils/apiError.js'
 
 export default function MePage() {
   const { data: me } = useQuery({ queryKey: ['users', 'me'], queryFn: getMe })
@@ -43,7 +43,7 @@ export default function MePage() {
             setError('현재 비밀번호가 일치하지 않습니다')
             return
           }
-          setError(err.response?.data?.message ?? '비밀번호 변경에 실패했습니다')
+          setError(getErrorMessage(err, '비밀번호 변경에 실패했습니다'))
         },
       },
     )

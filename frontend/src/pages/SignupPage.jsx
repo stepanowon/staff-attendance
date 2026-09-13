@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button, Card, Input, useToast } from '../components/ui/index.js'
 import { useSignup } from '../hooks/useSignup.js'
+import { getErrorMessage, isDuplicateEmployeeNoError } from '../utils/apiError.js'
 
 const INITIAL_FORM = {
   email: '',
@@ -42,11 +43,11 @@ export default function SignupPage() {
           navigate('/login')
         },
         onError: (err) => {
-          if (err.response?.data?.code === 'DUPLICATE_EMPLOYEE_NO') {
+          if (isDuplicateEmployeeNoError(err)) {
             setEmployeeNoError(err.response.data.message)
             return
           }
-          showToast(err.response?.data?.message ?? '가입에 실패했습니다', 'error')
+          showToast(getErrorMessage(err, '가입에 실패했습니다'), 'error')
         },
       },
     )

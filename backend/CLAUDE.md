@@ -15,7 +15,7 @@ Clean 아키텍처, SOLID 준수. 상위 계층(usecases)은 하위 구현(infra
 src/
   config/          # env, DB 커넥션 풀 등 앱 조립에 필요한 설정
   domain/          # 엔티티, 리포지토리 인터페이스(JSDoc typedef)
-  infrastructure/  # DB 접근 등 실제 구현체
+  infrastructure/  # DB 접근 등 실제 구현체. withTransaction.js: 여러 리포지토리 호출을 하나의 DB 트랜잭션으로 묶는 헬퍼(각 리포지토리 함수는 옵션 client 인자를 받아 트랜잭션에 참여)
   usecases/        # 애플리케이션 로직. 리포지토리를 주입받아 사용
   controllers/     # req/res 처리, usecase 호출
   routes/          # 라우팅. /api/v1 하위에 마운트

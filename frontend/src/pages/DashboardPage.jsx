@@ -1,19 +1,12 @@
 import { Card, Button, useToast } from '../components/ui/index.js'
 import { useAttendanceToday } from '../hooks/useAttendanceToday.js'
-
-function formatTime(iso) {
-  if (!iso) return '--:--'
-  const d = new Date(iso)
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
+import { formatDate, formatTime } from '../utils/date.js'
+import { getErrorMessage } from '../utils/apiError.js'
 
 function todayLabel() {
   const days = ['일', '월', '화', '수', '목', '금', '토']
   const now = new Date()
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d} (${days[now.getDay()]})`
+  return `${formatDate(now)} (${days[now.getDay()]})`
 }
 
 export default function DashboardPage() {
@@ -23,7 +16,7 @@ export default function DashboardPage() {
   const checkedIn = Boolean(todayRecord?.checkInAt)
 
   const handleError = (err) => {
-    showToast(err.response?.data?.message ?? '요청에 실패했습니다', 'error')
+    showToast(getErrorMessage(err, '요청에 실패했습니다'), 'error')
   }
 
   return (

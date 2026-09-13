@@ -5,6 +5,7 @@ const { createUsersRouter } = require('./users.routes');
 const { createAttendancesRouter } = require('./attendances.routes');
 const { createLeaveRequestsRouter } = require('./leaveRequests.routes');
 const { createLeaveBalancesRouter } = require('./leaveBalances.routes');
+const { createLeavePolicyRouter } = require('./leavePolicy.routes');
 
 function createApiRouter({
   healthController,
@@ -13,6 +14,7 @@ function createApiRouter({
   attendanceController,
   leaveRequestController,
   leaveBalanceController,
+  leavePolicyController,
 }) {
   const router = Router();
   router.use(createHealthRouter(healthController));
@@ -21,6 +23,7 @@ function createApiRouter({
   router.use('/attendances', createAttendancesRouter({ attendanceController }));
   router.use('/leave-requests', createLeaveRequestsRouter({ leaveRequestController }));
   router.use('/leave-balances', createLeaveBalancesRouter({ leaveBalanceController }));
+  router.use('/leave-policy', createLeavePolicyRouter({ leavePolicyController }));
   return router;
 }
 

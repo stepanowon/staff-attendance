@@ -1,7 +1,7 @@
 const { UnauthorizedError, ForbiddenError } = require('../../errors/AppError');
 const { requireFields } = require('../../utils/validate');
 const { comparePassword } = require('../../utils/password');
-const { signAccessToken, signRefreshToken, getAccessTokenExpiresInSeconds } = require('../../utils/jwt');
+const { issueTokenPair } = require('../../utils/jwt');
 
 function createLoginUsecase({ userRepository }) {
   return {
@@ -21,16 +21,8 @@ function createLoginUsecase({ userRepository }) {
         throw new ForbiddenError('INACTIVE_ACCOUNT', '비활성화된 계정입니다');
       }
 
-      const accessToken = signAccessToken({ userId: user.id, role: user.role });
-      const refreshToken = signRefreshToken({ userId: user.id, role: user.role });
       console.log(`[login] 로그인 성공: ${email}`);
-
-      return {
-        accessToken,
-        refreshToken,
-        tokenType: 'Bearer',
-        expiresIn: getAccessTokenExpiresInSeconds(),
-      };
+      return issueTokenPair({ userId: user.id, role: user.role });
     },
   };
 }
