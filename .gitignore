@@ -145,3 +145,6 @@ vite.config.ts.timestamp-*
 # E2E 테스트 산출물(스크린샷, playwright-mcp 세션 로그, 리포트) — 실행할 때마다 새로 생성되므로 버전 관리 제외
 .playwright-mcp/
 /test/
+
+# 외부 툴 로컬 메타데이터
+.freebuff/
