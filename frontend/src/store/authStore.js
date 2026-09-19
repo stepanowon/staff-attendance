@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { queryClient } from '../queryClient.js'
 
 export const useAuthStore = create(
   persist(
@@ -20,7 +21,10 @@ export const useAuthStore = create(
 
       setUser: (user) => set({ user, role: user.role }),
 
-      logout: () => set({ accessToken: null, refreshToken: null, user: null, role: null }),
+      logout: () => {
+        queryClient.clear()
+        set({ accessToken: null, refreshToken: null, user: null, role: null })
+      },
     }),
     { name: 'staff-attendance-auth' },
   ),

@@ -70,11 +70,12 @@ describe('라우팅', () => {
     expect(screen.getByRole('heading', { name: '로그인' })).toBeInTheDocument();
   });
 
-  it('employee 로그인 상태로 manager 전용 라우트(/users) 접근 시 차단되어 대시보드로 리다이렉트된다', () => {
+  it('employee 로그인 상태로 manager 전용 라우트(/users) 접근 시 "접근 권한이 없습니다"가 표시되고 화면에 진입하지 못한다', () => {
     useAuthStore.setState({ accessToken: 'token', role: 'employee', user: { id: 'u1', role: 'employee' } });
     renderApp('/users');
 
-    expect(screen.getByRole('heading', { name: '대시보드' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('접근 권한이 없습니다');
+    expect(screen.queryByRole('heading', { name: '사용자 관리' })).not.toBeInTheDocument();
   });
 
   it('존재하지 않는 경로는 /login으로 리다이렉트된다', () => {

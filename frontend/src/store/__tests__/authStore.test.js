@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useAuthStore } from '../authStore.js'
+import { queryClient } from '../../queryClient.js'
 
 const resetState = () =>
   useAuthStore.setState({ accessToken: null, refreshToken: null, user: null, role: null })
@@ -32,6 +33,14 @@ describe('authStore', () => {
     expect(state.refreshToken).toBeNull()
     expect(state.user).toBeNull()
     expect(state.role).toBeNull()
+  })
+
+  it('logout 호출 시 이전 사용자의 쿼리 캐시가 비워진다', () => {
+    queryClient.setQueryData(['leaveBalance', 'me'], { remainingDays: 13 })
+
+    useAuthStore.getState().logout()
+
+    expect(queryClient.getQueryData(['leaveBalance', 'me'])).toBeUndefined()
   })
 
   it('setTokens 호출 시 accessToken/refreshToken만 갱신되고 user/role은 유지된다', () => {

@@ -13,6 +13,7 @@ export function useCreateManager() {
     mutationFn: createManager,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
+      queryClient.invalidateQueries({ queryKey: ['leaveBalances'] })
     },
   })
 }

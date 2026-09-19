@@ -23,10 +23,11 @@ function renderWithRoutes() {
 describe('RequireRole', () => {
   beforeEach(resetState)
 
-  it('role이 지정값과 다르면 /dashboard로 리다이렉트된다', () => {
+  it('role이 지정값과 다르면 "접근 권한이 없습니다" 메시지를 표시하고 자식 라우트를 렌더하지 않는다', () => {
     useAuthStore.setState({ role: 'EMPLOYEE' })
     renderWithRoutes()
-    expect(screen.getByText('대시보드')).toBeInTheDocument()
+    expect(screen.getByText('접근 권한이 없습니다')).toBeInTheDocument()
+    expect(screen.queryByText('관리자 페이지')).not.toBeInTheDocument()
   })
 
   it('role이 지정값과 같으면 자식 라우트가 렌더된다', () => {
