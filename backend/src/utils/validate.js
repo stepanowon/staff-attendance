@@ -25,7 +25,7 @@ function isValidDateString(str) {
 }
 
 function isValidMonthString(str) {
-  return typeof str === 'string' && /^\d{4}-\d{2}$/.test(str);
+  return typeof str === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(str);
 }
 
 module.exports = { requireFields, isValidDateString, isValidMonthString, validateSignupInput };

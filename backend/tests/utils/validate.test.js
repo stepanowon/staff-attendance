@@ -35,4 +35,10 @@ describe('isValidMonthString', () => {
     expect(isValidMonthString('2024-1')).toBe(false);
     expect(isValidMonthString('2024/01')).toBe(false);
   });
+
+  it('월 범위(01~12)를 벗어나면 false', () => {
+    expect(isValidMonthString('2024-00')).toBe(false);
+    expect(isValidMonthString('2024-13')).toBe(false);
+    expect(isValidMonthString('2024-12')).toBe(true);
+  });
 });
