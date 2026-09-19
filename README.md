@@ -5,7 +5,7 @@
 
 ## Demo
 
-- 사이트: https://staff-attendance-fe.vercel.app
+- 사이트: https://staff-gdhong-fe.vercel.app
  
 ### 샘플 계정
 
